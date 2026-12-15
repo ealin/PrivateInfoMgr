@@ -23,7 +23,7 @@ URL  = f'http://127.0.0.1:{PORT}'
 
 def _run_flask() -> None:
     from app import app
-    app.run(host='127.0.0.1', port=PORT, debug=False, use_reloader=False)
+    app.run(host='0.0.0.0', port=PORT, debug=False, use_reloader=False)
 
 
 def _open_browser_when_ready() -> None:

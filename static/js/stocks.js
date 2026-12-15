@@ -47,6 +47,12 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   }
+
+  // Live preview for addition formula in Add Trade total_amount input
+  const addTradeAmountInput = document.getElementById('addTradeAmount');
+  if (addTradeAmountInput) {
+    addTradeAmountInput.addEventListener('input', updateAddTradeAmountPreview);
+  }
 });
 
 // Helper to open a modal
@@ -86,24 +92,73 @@ function setupModalButton(btnId, modalId) {
   }
 }
 
+// Parse a positive number or simple addition formula (e.g. "=1234+2234+33")
+function parseAmountExpression(raw) {
+  let text = String(raw ?? '').trim().replace(/＝/g, '=').replace(/＋/g, '+');
+  if (text.startsWith('=')) {
+    text = text.slice(1).trim();
+  }
+  if (!text) return NaN;
+
+  const parts = text.split('+').map(p => p.trim());
+  const numRe = /^\d+(\.\d+)?$/;
+  if (parts.length === 0 || parts.some(p => !numRe.test(p))) {
+    return NaN;
+  }
+
+  let sum = 0;
+  for (const p of parts) {
+    sum += parseFloat(p);
+  }
+  // Avoid floating-point precision artifacts (e.g. 0.1 + 0.2)
+  sum = Math.round(sum * 1e6) / 1e6;
+  return Number.isFinite(sum) && sum > 0 ? sum : NaN;
+}
+
+// Update live calculation preview under the Add Trade total_amount field
+function updateAddTradeAmountPreview() {
+  const input = document.getElementById('addTradeAmount');
+  const preview = document.getElementById('addTradeAmountPreview');
+  if (!input || !preview) return;
+
+  const raw = input.value.trim();
+  if (!/[=+＝＋]/.test(raw)) {
+    preview.style.display = 'none';
+    preview.textContent = '';
+    return;
+  }
+
+  const val = parseAmountExpression(raw);
+  if (!isNaN(val)) {
+    preview.textContent = `= ${val.toLocaleString(undefined, { maximumFractionDigits: 6 })}`;
+    preview.style.display = 'block';
+  } else {
+    preview.style.display = 'none';
+    preview.textContent = '';
+  }
+}
+
 // Toggle "Amount" field visibility/requirements in the Add Trade modal
 function toggleAddTradeAmount(isDividend) {
   const groupAmount = document.getElementById('groupAddTradeAmount');
   const infoDividend = document.getElementById('infoAddTradeDividend');
   const amountInput = document.getElementById('addTradeAmount');
+  const preview = document.getElementById('addTradeAmountPreview');
 
   if (isDividend) {
     groupAmount.style.display = 'none';
     amountInput.removeAttribute('required');
-    amountInput.setAttribute('min', '0');
     amountInput.value = '0';
     infoDividend.style.display = 'block';
   } else {
     groupAmount.style.display = 'block';
     amountInput.setAttribute('required', '');
-    amountInput.setAttribute('min', '0.01');
     amountInput.value = '';
     infoDividend.style.display = 'none';
+  }
+  if (preview) {
+    preview.style.display = 'none';
+    preview.textContent = '';
   }
 }
 
@@ -117,6 +172,15 @@ async function handleFormSubmit(event, url, modalId) {
   formData.forEach((value, key) => {
     data[key] = value;
   });
+
+  if (modalId === 'modalAddTrade' && data['type'] !== 'stock_dividend') {
+    const calculated = parseAmountExpression(data['total_amount']);
+    if (isNaN(calculated)) {
+      alert(window.T.invalid_amount || window.T.save_failed);
+      return;
+    }
+    data['total_amount'] = calculated;
+  }
 
   if (modalId === 'modalSellTrade') {
     const bulkCheckbox = form.querySelector('#sellIsBulk');

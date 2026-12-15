@@ -230,7 +230,8 @@
       </div>
       <div class="form-group" id="groupAddTradeAmount">
         <label>{{ t('stocks.field.amount') }} <span class="required">*</span></label>
-        <input type="number" step="any" min="0.01" name="total_amount" id="addTradeAmount" required placeholder="0.00">
+        <input type="text" name="total_amount" id="addTradeAmount" required placeholder="{{ t('stocks.modal.amount_formula_ph') }}" autocomplete="off">
+        <span id="addTradeAmountPreview" class="text-muted" style="font-size:12px;color:var(--accent);display:none"></span>
       </div>
       <div class="form-group" id="infoAddTradeDividend" style="display:none">
         <span class="text-muted" style="font-size:12px">{{ t('stocks.modal.stock_dividend_info') }}</span>

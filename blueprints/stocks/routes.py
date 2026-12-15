@@ -1,6 +1,8 @@
 """Stocks Blueprint — all routes and API endpoints."""
 
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
+import re
 from flask import Blueprint, jsonify, render_template, request
 from blueprints.stocks.models import (
     init_stocks_db, create_trade, get_all_trades, delete_trade,
@@ -9,6 +11,39 @@ from blueprints.stocks.models import (
 from i18n import t
 
 stocks_bp = Blueprint('stocks', __name__, url_prefix='/stocks')
+
+_NUMBER_TERM_RE = re.compile(r'^\d+(?:\.\d+)?$')
+
+
+def parse_amount_expression(raw) -> float:
+    """Parse a positive number or simple addition formula (e.g. '=1234+2234+33')."""
+    if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+        val = float(raw)
+        if val <= 0:
+            raise ValueError('Amount must be positive')
+        return val
+
+    text = str(raw if raw is not None else '').strip()
+    text = text.replace('＝', '=').replace('＋', '+')
+    if text.startswith('='):
+        text = text[1:].strip()
+
+    if not text:
+        raise ValueError('Empty amount')
+
+    parts = [p.strip() for p in text.split('+')]
+    if not parts or any(not _NUMBER_TERM_RE.match(p) for p in parts):
+        raise ValueError('Invalid amount expression')
+
+    try:
+        total = sum((Decimal(p) for p in parts), Decimal('0'))
+    except InvalidOperation:
+        raise ValueError('Invalid number')
+
+    if total <= 0:
+        raise ValueError('Amount must be positive')
+
+    return float(total)
 
 
 @stocks_bp.route('/')
@@ -61,8 +96,11 @@ def api_create_trade():
     stock_name = data.get('stock_name', '').strip()
     stock_code = data.get('stock_code', '').strip()
     trade_type = data.get('type', '')  # buy / sell / stock_dividend
-    shares = int(data.get('shares', 0))
-    is_bulk = int(data.get('is_bulk', 0)) # 1 = bulk sell, 0 = normal
+    try:
+        shares = int(data.get('shares', 0))
+        is_bulk = int(data.get('is_bulk', 0)) # 1 = bulk sell, 0 = normal
+    except (TypeError, ValueError):
+        return jsonify({'error': t('stocks.api.invalid_data')}), 400
 
     if not stock_name or not stock_code or not trade_type or shares <= 0:
         return jsonify({'error': t('stocks.api.invalid_data')}), 400
@@ -70,7 +108,10 @@ def api_create_trade():
     if trade_type == 'stock_dividend':
         total_amount = 0.0
     else:
-        total_amount = float(data.get('total_amount', 0))
+        try:
+            total_amount = parse_amount_expression(data.get('total_amount'))
+        except ValueError:
+            return jsonify({'error': t('stocks.api.invalid_data')}), 400
 
     date = data.get('date', '').strip()
     if not date:
