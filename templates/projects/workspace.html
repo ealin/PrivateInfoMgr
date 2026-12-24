@@ -16,8 +16,12 @@
     <div class="proj-topbar-right">
       <button type="button" class="btn btn--primary btn--sm" id="btnSaveProject" disabled>{{ t('projects.ws.save') }}</button>
       <button type="button" class="btn btn--ghost btn--sm" id="btnDiscardProject" disabled>{{ t('projects.ws.discard') }}</button>
-      <button type="button" class="btn btn--ghost btn--sm" id="btnExportExcel" disabled title="{{ t('projects.ws.coming_p7') }}">{{ t('projects.ws.export_excel') }}</button>
-      <button type="button" class="btn btn--ghost btn--sm" id="btnExportPdf" disabled title="{{ t('projects.ws.coming_p7') }}">{{ t('projects.ws.export_pdf') }}</button>
+      <span class="wbs-toolbar-sep"></span>
+      <button type="button" class="btn btn--ghost btn--sm" id="btnExportSettings">{{ t('projects.ws.export_settings') }}</button>
+      <button type="button" class="btn btn--ghost btn--sm" id="btnExportExcel">{{ t('projects.ws.export_excel') }}</button>
+      <button type="button" class="btn btn--ghost btn--sm" id="btnPreviewPdf">{{ t('projects.ws.preview_pdf') }}</button>
+      <button type="button" class="btn btn--ghost btn--sm" id="btnExportPdf">{{ t('projects.ws.export_pdf') }}</button>
+      <button type="button" class="btn btn--primary btn--sm" id="btnExportAll">{{ t('projects.ws.export_all') }}</button>
     </div>
   </header>
 
@@ -382,6 +386,147 @@
     </div>
   </div>
 </div>
+<!-- Modal: Export / Page Setup Settings (MS Project style) -->
+<div id="modalExportSettings" class="modal" hidden>
+  <div class="modal-box modal-box--wide exp-modal-box">
+    <div class="modal-header">
+      <h3>{{ t('projects.exp.modal_title') }}</h3>
+      <button type="button" class="modal-close" id="btnExpModalClose">&times;</button>
+    </div>
+
+    <div class="exp-modal-scroll">
+      <div class="form-grid">
+        <div class="form-group" style="margin-top:0">
+          <label>{{ t('projects.exp.paper_size') }}</label>
+          <select id="expPaperSize" class="proj-select">
+            <option value="A3">A3</option>
+            <option value="A4">A4</option>
+            <option value="Letter">Letter</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin-top:0">
+          <label>{{ t('projects.exp.orientation') }}</label>
+          <select id="expOrientation" class="proj-select">
+            <option value="landscape">{{ t('projects.exp.landscape') }}</option>
+            <option value="portrait">{{ t('projects.exp.portrait') }}</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-top:16px">
+        <label>{{ t('projects.exp.sections') }}</label>
+        <div class="exp-check-grid">
+          <label class="weekday-chip"><input type="checkbox" data-exp-section="cover" checked> {{ t('projects.exp.sec_cover') }}</label>
+          <label class="weekday-chip"><input type="checkbox" data-exp-section="wbs" checked> {{ t('projects.exp.sec_wbs') }}</label>
+          <label class="weekday-chip"><input type="checkbox" data-exp-section="gantt" checked> {{ t('projects.exp.sec_gantt') }}</label>
+          <label class="weekday-chip"><input type="checkbox" data-exp-section="milestones" checked> {{ t('projects.exp.sec_ms') }}</label>
+          <label class="weekday-chip"><input type="checkbox" data-exp-section="critical_path" checked> {{ t('projects.exp.sec_crit') }}</label>
+          <label class="weekday-chip"><input type="checkbox" data-exp-section="cost_by_l1" checked> {{ t('projects.exp.sec_cost_l1') }}</label>
+          <label class="weekday-chip"><input type="checkbox" data-exp-section="cost_by_resource" checked> {{ t('projects.exp.sec_cost_role') }}</label>
+          <label class="weekday-chip"><input type="checkbox" data-exp-section="notes_appendix"> {{ t('projects.exp.sec_notes') }}</label>
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-top:16px">
+        <label>{{ t('projects.exp.gantt_cols') }}</label>
+        <div class="exp-check-grid">
+          <label class="weekday-chip"><input type="checkbox" data-exp-gcol="id" checked> {{ t('projects.wbs.col.id') }}</label>
+          <label class="weekday-chip"><input type="checkbox" data-exp-gcol="wbs" checked> {{ t('projects.wbs.col.wbs') }}</label>
+          <label class="weekday-chip"><input type="checkbox" data-exp-gcol="name" checked> {{ t('projects.wbs.col.name') }}</label>
+          <label class="weekday-chip"><input type="checkbox" data-exp-gcol="duration" checked> {{ t('projects.wbs.col.duration') }}</label>
+          <label class="weekday-chip"><input type="checkbox" data-exp-gcol="start" checked> {{ t('projects.wbs.col.start') }}</label>
+          <label class="weekday-chip"><input type="checkbox" data-exp-gcol="finish" checked> {{ t('projects.wbs.col.planned_finish') }}</label>
+          <label class="weekday-chip"><input type="checkbox" data-exp-gcol="percent_complete" checked> {{ t('projects.wbs.col.percent') }}</label>
+        </div>
+      </div>
+
+      <div class="form-grid" style="margin-top:16px">
+        <div class="form-group" style="margin-top:0">
+          <label>{{ t('projects.exp.gantt_fit') }}</label>
+          <select id="expGanttFitMode" class="proj-select">
+            <option value="fit_1">{{ t('projects.exp.fit_1') }}</option>
+            <option value="fit_n">{{ t('projects.exp.fit_n') }}</option>
+            <option value="fixed">{{ t('projects.exp.fit_fixed') }}</option>
+          </select>
+        </div>
+        <div class="form-group" id="expFitPagesWrap" style="margin-top:0;display:none">
+          <label>{{ t('projects.exp.fit_pages_n') }}</label>
+          <input type="number" id="expGanttFitPages" min="1" max="10" value="2">
+        </div>
+        <div class="form-group" id="expFixedScaleWrap" style="margin-top:0;display:none">
+          <label>{{ t('projects.exp.fixed_scale') }}</label>
+          <select id="expGanttScale" class="proj-select">
+            <option value="day">{{ t('projects.gantt.scale_day') }}</option>
+            <option value="week">{{ t('projects.gantt.scale_week') }}</option>
+            <option value="month">{{ t('projects.gantt.scale_month') }}</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-grid" style="margin-top:16px">
+        <div class="form-group" style="margin-top:0">
+          <label>{{ t('projects.exp.date_range') }}</label>
+          <select id="expDateRangeMode" class="proj-select">
+            <option value="all">{{ t('projects.exp.range_all') }}</option>
+            <option value="custom">{{ t('projects.exp.range_custom') }}</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin-top:0">
+          <label>{{ t('projects.exp.expand_mode') }}</label>
+          <select id="expExpandMode" class="proj-select">
+            <option value="all">{{ t('projects.exp.expand_all') }}</option>
+            <option value="current">{{ t('projects.exp.expand_current') }}</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-grid" id="expCustomRangeWrap" style="margin-top:12px;display:none">
+        <div class="form-group" style="margin-top:0">
+          <label>{{ t('projects.cal.start_date') }}</label>
+          <input type="date" id="expDateStart">
+        </div>
+        <div class="form-group" style="margin-top:0">
+          <label>{{ t('projects.cal.end_date') }}</label>
+          <input type="date" id="expDateEnd">
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-top:16px">
+        <label>{{ t('projects.exp.legend_mode') }}</label>
+        <select id="expLegendMode" class="proj-select" style="max-width:260px">
+          <option value="every_page">{{ t('projects.exp.legend_every') }}</option>
+          <option value="separate_page">{{ t('projects.exp.legend_separate') }}</option>
+          <option value="none">{{ t('projects.exp.legend_none') }}</option>
+        </select>
+      </div>
+
+      <div class="form-group" style="margin-top:16px">
+        <label>{{ t('projects.exp.header_custom') }}</label>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+          <input type="text" id="expHeaderLeft" placeholder="{{ t('projects.exp.ph_h_left') }}">
+          <input type="text" id="expHeaderCenter" placeholder="{{ t('projects.exp.ph_h_center') }}">
+          <input type="text" id="expHeaderRight" placeholder="{{ t('projects.exp.ph_h_right') }}">
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-top:12px">
+        <label>{{ t('projects.exp.footer_custom') }}</label>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+          <input type="text" id="expFooterLeft" placeholder="{{ t('projects.exp.ph_f_left') }}">
+          <input type="text" id="expFooterCenter" placeholder="{{ t('projects.exp.ph_f_center') }}">
+          <input type="text" id="expFooterRight" placeholder="{{ t('projects.exp.ph_f_right') }}">
+        </div>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button type="button" class="btn btn--ghost" id="btnExpModalCancel">{{ t('common.cancel') }}</button>
+      <button type="button" class="btn btn--ghost" id="btnExpModalApply">{{ t('projects.exp.apply') }}</button>
+      <button type="button" class="btn btn--primary" id="btnExpModalPdf">{{ t('projects.ws.export_pdf') }}</button>
+      <button type="button" class="btn btn--primary" id="btnExpModalAll">{{ t('projects.ws.export_all') }}</button>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
@@ -390,5 +535,6 @@
 <script src="{{ url_for('static', filename='js/projects/milestones.js') }}"></script>
 <script src="{{ url_for('static', filename='js/projects/resources_cost.js') }}"></script>
 <script src="{{ url_for('static', filename='js/projects/wbs.js') }}"></script>
+<script src="{{ url_for('static', filename='js/projects/export.js') }}"></script>
 <script src="{{ url_for('static', filename='js/projects/workspace.js') }}"></script>
 {% endblock %}

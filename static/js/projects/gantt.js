@@ -57,6 +57,13 @@
       leftLabelSel.value = Gantt.leftLabelMode;
       leftLabelSel.addEventListener('change', () => {
         Gantt.leftLabelMode = leftLabelSel.value || 'none';
+        if (ProjectStore.data && ProjectStore.data.project) {
+          if (!ProjectStore.data.project.export_settings) {
+            ProjectStore.data.project.export_settings = {};
+          }
+          ProjectStore.data.project.export_settings.gantt_left_label = Gantt.leftLabelMode;
+          setDirty(true);
+        }
         renderGantt();
       });
     }
@@ -509,8 +516,16 @@
     `;
   }
 
+  function syncFromStore() {
+    const saved = ProjectStore.data?.project?.export_settings?.gantt_left_label || 'none';
+    Gantt.leftLabelMode = ['none', 'resource', 'finish_date'].includes(saved) ? saved : 'none';
+    const sel = document.getElementById('ganttLeftLabelSelect');
+    if (sel) sel.value = Gantt.leftLabelMode;
+  }
+
   window.ProjectGantt = {
     init: initGantt,
+    syncFromStore,
     render: renderGantt,
   };
 })();

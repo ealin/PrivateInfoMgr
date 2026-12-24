@@ -12,6 +12,7 @@ from config import DATA_DIR
 DB_NAME = 'projects.db'
 
 DEFAULT_EXPORT_SETTINGS: dict[str, Any] = {
+    'gantt_left_label': 'none',
     'paper_size': 'A3',
     'orientation': 'landscape',
     'sections': {

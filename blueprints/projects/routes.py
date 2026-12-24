@@ -2,7 +2,12 @@
 from __future__ import annotations
 
 from datetime import datetime
-from flask import Blueprint, jsonify, redirect, render_template, request, url_for
+from io import BytesIO
+import re
+import zipfile
+from flask import Blueprint, jsonify, redirect, render_template, request, send_file, url_for
+
+from blueprints.projects.exporter import build_excel_bytes, build_pdf_bytes
 
 from blueprints.projects.models import (
     copy_project,
@@ -125,3 +130,77 @@ def api_save_project(project_id: int):
     if not updated:
         return jsonify({'error': t('projects.api.not_found')}), 404
     return jsonify(updated)
+
+
+def _safe_filename(name: str) -> str:
+    cleaned = re.sub(r'[\\/:*?"<>|]+', '_', str(name or 'project')).strip()
+    return cleaned or 'project'
+
+
+@projects_bp.route('/api/export/xlsx', methods=['POST'])
+def api_export_xlsx():
+    """Generate Excel (.xlsx) workbook from computed project snapshot."""
+    payload = request.get_json()
+    if not isinstance(payload, dict):
+        return jsonify({'error': t('projects.api.invalid_data')}), 400
+    try:
+        xlsx_bytes = build_excel_bytes(payload)
+        proj_name = _safe_filename((payload.get('project') or {}).get('name', 'project'))
+        stamp = datetime.now().strftime('%Y%m%d')
+        return send_file(
+            BytesIO(xlsx_bytes),
+            mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            as_attachment=True,
+            download_name=f'{proj_name}_{stamp}.xlsx',
+        )
+    except Exception as exc:
+        return jsonify({'error': str(exc)}), 500
+
+
+@projects_bp.route('/api/export/pdf', methods=['POST'])
+def api_export_pdf():
+    """Generate paper-oriented PDF from computed project snapshot."""
+    payload = request.get_json()
+    if not isinstance(payload, dict):
+        return jsonify({'error': t('projects.api.invalid_data')}), 400
+    try:
+        pdf_bytes = build_pdf_bytes(payload)
+        proj_name = _safe_filename((payload.get('project') or {}).get('name', 'project'))
+        stamp = datetime.now().strftime('%Y%m%d')
+        preview = request.args.get('preview') == '1'
+        return send_file(
+            BytesIO(pdf_bytes),
+            mimetype='application/pdf',
+            as_attachment=not preview,
+            download_name=f'{proj_name}_{stamp}.pdf',
+        )
+    except Exception as exc:
+        return jsonify({'error': str(exc)}), 500
+
+
+@projects_bp.route('/api/export/all', methods=['POST'])
+def api_export_all():
+    """Generate a ZIP containing both .xlsx and .pdf from the exact same snapshot."""
+    payload = request.get_json()
+    if not isinstance(payload, dict):
+        return jsonify({'error': t('projects.api.invalid_data')}), 400
+    try:
+        xlsx_bytes = build_excel_bytes(payload)
+        pdf_bytes = build_pdf_bytes(payload)
+        proj_name = _safe_filename((payload.get('project') or {}).get('name', 'project'))
+        stamp = datetime.now().strftime('%Y%m%d')
+
+        zip_buf = BytesIO()
+        with zipfile.ZipFile(zip_buf, 'w', zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr(f'{proj_name}_{stamp}.xlsx', xlsx_bytes)
+            zf.writestr(f'{proj_name}_{stamp}.pdf', pdf_bytes)
+        zip_buf.seek(0)
+
+        return send_file(
+            zip_buf,
+            mimetype='application/zip',
+            as_attachment=True,
+            download_name=f'{proj_name}_{stamp}_export.zip',
+        )
+    except Exception as exc:
+        return jsonify({'error': str(exc)}), 500

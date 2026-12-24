@@ -992,3 +992,24 @@
   font-size: 12px;
   color: var(--text2);
 }
+
+/* ── Export Settings Modal (P7) ─────────────────────────────────────────── */
+.exp-modal-box {
+  width: min(740px, 96vw) !important;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.exp-modal-scroll {
+  overflow-y: auto;
+  padding-right: 6px;
+  max-height: 68vh;
+}
+
+.exp-check-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}

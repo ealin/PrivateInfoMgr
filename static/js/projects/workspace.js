@@ -26,6 +26,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (window.ProjectGantt) window.ProjectGantt.init();
   if (window.ProjectCost) window.ProjectCost.init();
   if (window.ProjectWBS) window.ProjectWBS.init();
+  if (window.ProjectExport) window.ProjectExport.init();
 
   loadProjectFromServer();
 });
@@ -168,6 +169,7 @@ function renderAll() {
   });
 
   renderExceptions();
+  if (window.ProjectGantt) window.ProjectGantt.syncFromStore();
   if (window.ProjectWBS) window.ProjectWBS.recomputeAndRender();
   if (window.ProjectCost) {
     window.ProjectCost.renderResources();
