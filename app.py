@@ -21,6 +21,7 @@ from flask import Flask, jsonify, redirect, render_template, request, send_file,
 import config
 from blueprints.bucket_list.routes import bucket_list_bp
 from blueprints.places.routes import places_bp
+from blueprints.projects.routes import projects_bp
 from blueprints.pwd.routes import pwd_bp
 from blueprints.stocks.routes import stocks_bp
 from i18n import DEFAULT_LANG, SUPPORTED_LANGS, get_locale, lang_options
@@ -39,6 +40,7 @@ app.register_blueprint(pwd_bp)
 app.register_blueprint(places_bp)
 app.register_blueprint(bucket_list_bp)
 app.register_blueprint(stocks_bp)
+app.register_blueprint(projects_bp)
 
 
 @app.context_processor
@@ -70,11 +72,6 @@ def home():
 @app.route('/ideas/')
 def ideas():
     return render_template('placeholder.html', module_key='module.ideas')
-
-
-@app.route('/projects/')
-def projects():
-    return render_template('placeholder.html', module_key='module.projects')
 
 
 @app.route('/api/system/backup')

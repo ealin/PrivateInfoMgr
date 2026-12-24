@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}{{ t('projects.brand') }}{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/projects.css') }}">
+</head>
+<body>
+
+  <div class="lang-switcher">
+    {% for lang in supported_langs %}
+    <form method="POST" action="{{ url_for('set_lang') }}" style="display:inline">
+      <input type="hidden" name="lang" value="{{ lang.code }}">
+      <input type="hidden" name="next" value="{{ request.path }}">
+      <button type="submit" class="lang-btn{% if lang.code == current_lang %} lang-btn--active{% endif %}">{{ lang.label }}</button>
+    </form>
+    {% if not loop.last %}<span class="lang-sep">|</span>{% endif %}
+    {% endfor %}
+  </div>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="flash-container">
+        {% for category, message in messages %}
+          <div class="flash flash--{{ category }}">{{ message }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  {% block content %}{% endblock %}
+
+  {% set T_data = {
+    'lang':               current_lang,
+    'loading':            t('js.loading'),
+    'load_failed':        t('js.load_failed'),
+    'save_failed':        t('js.save_failed'),
+    'delete_failed':      t('js.delete_failed'),
+    'open':               t('projects.list.open'),
+    'copy':               t('projects.list.copy'),
+    'delete':             t('projects.list.delete'),
+    'empty_list':         t('projects.list.empty'),
+    'start_date':         t('projects.field.start_date'),
+    'task_count':         t('projects.list.task_count'),
+    'updated_at':         t('projects.list.updated_at'),
+    'confirm_delete':     t('projects.list.confirm_delete'),
+    'copy_prompt':        t('projects.list.copy_prompt'),
+    'no_copy_rates':      t('projects.create.no_copy_rates'),
+    'saved_ok':           t('projects.msg.saved_ok'),
+    'discard_confirm':    t('projects.msg.discard_confirm'),
+    'unsaved_leave':      t('projects.msg.unsaved_leave'),
+    'exc_holiday':        t('projects.cal.holiday'),
+    'exc_workday':        t('projects.cal.workday'),
+    'exc_empty':          t('projects.cal.empty'),
+    'exc_invalid_dates':  t('projects.cal.invalid_dates'),
+    'name_required':      t('projects.api.name_required'),
+    'invalid_data':       t('projects.api.invalid_data')
+  } %}
+  <script>window.PT = {{ T_data | tojson }};</script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

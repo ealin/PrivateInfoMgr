@@ -1,0 +1,169 @@
+{% extends "projects/base.html" %}
+{% block title %}{{ project_name }} — {{ t('projects.brand') }}{% endblock %}
+
+{% block content %}
+<div class="proj-page" id="projectWorkspace" data-project-id="{{ project_id }}">
+
+  <!-- Top Toolbar -->
+  <header class="proj-topbar">
+    <div class="proj-topbar-left">
+      <a href="{{ url_for('projects.index') }}" class="btn btn--ghost btn--sm" id="btnBackToList" style="text-decoration:none">{{ t('projects.ws.back_list') }}</a>
+      <div class="proj-title-wrap">
+        <span class="proj-title" id="wsProjectTitle">{{ project_name }}</span>
+        <span class="dirty-badge" id="wsDirtyBadge" hidden>● {{ t('projects.ws.unsaved') }}</span>
+      </div>
+    </div>
+    <div class="proj-topbar-right">
+      <button type="button" class="btn btn--primary btn--sm" id="btnSaveProject" disabled>{{ t('projects.ws.save') }}</button>
+      <button type="button" class="btn btn--ghost btn--sm" id="btnDiscardProject" disabled>{{ t('projects.ws.discard') }}</button>
+      <button type="button" class="btn btn--ghost btn--sm" id="btnExportExcel" disabled title="{{ t('projects.ws.coming_p7') }}">{{ t('projects.ws.export_excel') }}</button>
+      <button type="button" class="btn btn--ghost btn--sm" id="btnExportPdf" disabled title="{{ t('projects.ws.coming_p7') }}">{{ t('projects.ws.export_pdf') }}</button>
+    </div>
+  </header>
+
+  <!-- Tab Bar -->
+  <nav class="proj-tabs" role="tablist">
+    <button type="button" class="proj-tab proj-tab--active" data-tab="info" role="tab">{{ t('projects.tab.info') }}</button>
+    <button type="button" class="proj-tab" data-tab="wbs" role="tab">{{ t('projects.tab.wbs') }}</button>
+    <button type="button" class="proj-tab" data-tab="milestones" role="tab">{{ t('projects.tab.milestones') }}</button>
+    <button type="button" class="proj-tab" data-tab="resources" role="tab">{{ t('projects.tab.resources') }}</button>
+    <button type="button" class="proj-tab" data-tab="cost" role="tab">{{ t('projects.tab.cost') }}</button>
+  </nav>
+
+  <!-- Tab Panels -->
+  <main class="proj-body">
+
+    <!-- Tab 1: Project Info & Calendar (j) -->
+    <section class="proj-tab-panel" id="panel-info">
+      <div class="proj-info-grid">
+
+        <!-- Basic Info Panel -->
+        <div class="proj-panel">
+          <div class="proj-panel-header">
+            <h2 class="proj-panel-title">{{ t('projects.info.basic_section') }}</h2>
+          </div>
+
+          <div class="form-group">
+            <label>{{ t('projects.field.name') }} <span class="required">*</span></label>
+            <input type="text" id="infoName" placeholder="{{ t('projects.field.name_ph') }}">
+          </div>
+
+          <div class="form-grid" style="margin-top:16px">
+            <div class="form-group" style="margin-top:0">
+              <label>{{ t('projects.field.start_date') }} <span class="required">*</span></label>
+              <input type="date" id="infoStartDate">
+            </div>
+            <div class="form-group" style="margin-top:0">
+              <label>{{ t('projects.field.currency') }}</label>
+              <input type="text" id="infoCurrency" maxlength="10">
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-top:16px">
+            <label>{{ t('projects.field.work_weekdays') }}</label>
+            <div class="weekday-picker" id="infoWeekdays">
+              <label class="weekday-chip"><input type="checkbox" value="0"> {{ t('projects.weekday.mon') }}</label>
+              <label class="weekday-chip"><input type="checkbox" value="1"> {{ t('projects.weekday.tue') }}</label>
+              <label class="weekday-chip"><input type="checkbox" value="2"> {{ t('projects.weekday.wed') }}</label>
+              <label class="weekday-chip"><input type="checkbox" value="3"> {{ t('projects.weekday.thu') }}</label>
+              <label class="weekday-chip"><input type="checkbox" value="4"> {{ t('projects.weekday.fri') }}</label>
+              <label class="weekday-chip"><input type="checkbox" value="5"> {{ t('projects.weekday.sat') }}</label>
+              <label class="weekday-chip"><input type="checkbox" value="6"> {{ t('projects.weekday.sun') }}</label>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-top:16px">
+            <label>{{ t('projects.field.days_per_month') }}</label>
+            <input type="number" id="infoDaysPerMonth" min="1" max="31" step="0.5" style="max-width:160px">
+            <span class="hint-text" style="font-size:12px">{{ t('projects.field.days_per_month_hint') }}</span>
+          </div>
+        </div>
+
+        <!-- Calendar Exceptions Panel -->
+        <div class="proj-panel">
+          <div class="proj-panel-header">
+            <h2 class="proj-panel-title">{{ t('projects.cal.section') }}</h2>
+          </div>
+
+          <div class="exc-add-row">
+            <div class="form-group">
+              <label>{{ t('projects.cal.start_date') }}</label>
+              <input type="date" id="excStartDate">
+            </div>
+            <div class="form-group">
+              <label>{{ t('projects.cal.end_date') }}</label>
+              <input type="date" id="excEndDate">
+            </div>
+            <div class="form-group">
+              <label>{{ t('projects.cal.type') }}</label>
+              <select id="excType" class="proj-select">
+                <option value="holiday">{{ t('projects.cal.holiday') }}</option>
+                <option value="workday">{{ t('projects.cal.workday') }}</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>{{ t('projects.cal.note') }}</label>
+              <input type="text" id="excNote" placeholder="{{ t('projects.cal.note_ph') }}">
+            </div>
+            <button type="button" class="btn btn--primary btn--sm" id="btnAddException" style="height:35px">{{ t('projects.cal.add') }}</button>
+          </div>
+
+          <div class="table-wrap">
+            <table class="records-table">
+              <thead>
+                <tr>
+                  <th>{{ t('projects.cal.date_range') }}</th>
+                  <th>{{ t('projects.cal.type') }}</th>
+                  <th>{{ t('projects.cal.note') }}</th>
+                  <th style="width:70px;text-align:right">{{ t('projects.cal.actions') }}</th>
+                </tr>
+              </thead>
+              <tbody id="exceptionsTbody">
+                <tr><td colspan="4" class="text-center text-muted">{{ t('projects.cal.empty') }}</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Tab 2: WBS / Gantt (P2-P4) -->
+    <section class="proj-tab-panel" id="panel-wbs" hidden>
+      <div class="proj-phase-placeholder">
+        <h3 style="margin-bottom:8px;color:var(--text)">{{ t('projects.tab.wbs') }}</h3>
+        <p>{{ t('projects.placeholder.p2_wbs') }}</p>
+      </div>
+    </section>
+
+    <!-- Tab 3: Milestones (P5) -->
+    <section class="proj-tab-panel" id="panel-milestones" hidden>
+      <div class="proj-phase-placeholder">
+        <h3 style="margin-bottom:8px;color:var(--text)">{{ t('projects.tab.milestones') }}</h3>
+        <p>{{ t('projects.placeholder.p5_milestones') }}</p>
+      </div>
+    </section>
+
+    <!-- Tab 4: Resource Types & Rates (P6) -->
+    <section class="proj-tab-panel" id="panel-resources" hidden>
+      <div class="proj-phase-placeholder">
+        <h3 style="margin-bottom:8px;color:var(--text)">{{ t('projects.tab.resources') }}</h3>
+        <p>{{ t('projects.placeholder.p6_resources') }}</p>
+      </div>
+    </section>
+
+    <!-- Tab 5: Cost Estimation (P6) -->
+    <section class="proj-tab-panel" id="panel-cost" hidden>
+      <div class="proj-phase-placeholder">
+        <h3 style="margin-bottom:8px;color:var(--text)">{{ t('projects.tab.cost') }}</h3>
+        <p>{{ t('projects.placeholder.p6_cost') }}</p>
+      </div>
+    </section>
+
+  </main>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/projects/workspace.js') }}"></script>
+{% endblock %}
