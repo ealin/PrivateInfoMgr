@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 from io import BytesIO
 import math
+import os
 from typing import Any
 
 from openpyxl import Workbook
@@ -14,14 +15,62 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A3, A4, LETTER, landscape, portrait
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.cidfonts import UnicodeCIDFont
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas as rl_canvas
 
-# Register built-in Traditional Chinese CID font (no external font file needed)
-_FONT_NAME = 'MSung-Light'
-try:
-    pdfmetrics.getFont(_FONT_NAME)
-except KeyError:
-    pdfmetrics.registerFont(UnicodeCIDFont(_FONT_NAME))
+
+def _register_pdf_fonts() -> tuple[str, str]:
+    """Register a real TrueType CJK font (subset-embedded by ReportLab) so Traditional Chinese
+    and English render accurately across macOS Preview, Chrome, and Acrobat."""
+    regular_candidates = [
+        # macOS native Traditional Chinese Heiti (STHeitiTC-Light)
+        ('/System/Library/Fonts/STHeiti Light.ttc', 0),
+        ('/System/Library/Fonts/Supplemental/Arial Unicode.ttf', None),
+        # Windows Microsoft JhengHei (微軟正黑體)
+        ('C:/Windows/Fonts/msjh.ttc', 0),
+        ('C:/Windows/Fonts/mingliu.ttc', 0),
+        # Linux Noto Sans CJK
+        ('/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc', 0),
+    ]
+    bold_candidates = [
+        ('/System/Library/Fonts/STHeiti Medium.ttc', 0),
+        ('C:/Windows/Fonts/msjhbd.ttc', 0),
+        ('/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc', 0),
+    ]
+
+    reg_name = None
+    for path, sub_idx in regular_candidates:
+        if os.path.exists(path):
+            try:
+                font = TTFont('ProjCJK', path, subfontIndex=sub_idx) if sub_idx is not None else TTFont('ProjCJK', path)
+                pdfmetrics.registerFont(font)
+                reg_name = 'ProjCJK'
+                break
+            except Exception:
+                continue
+
+    if not reg_name:
+        try:
+            pdfmetrics.getFont('MSung-Light')
+        except KeyError:
+            pdfmetrics.registerFont(UnicodeCIDFont('MSung-Light'))
+        return 'MSung-Light', 'MSung-Light'
+
+    bold_name = reg_name
+    for path, sub_idx in bold_candidates:
+        if os.path.exists(path):
+            try:
+                font = TTFont('ProjCJKBold', path, subfontIndex=sub_idx) if sub_idx is not None else TTFont('ProjCJKBold', path)
+                pdfmetrics.registerFont(font)
+                bold_name = 'ProjCJKBold'
+                break
+            except Exception:
+                continue
+
+    return reg_name, bold_name
+
+
+_FONT_NAME, _FONT_BOLD = _register_pdf_fonts()
 
 
 def _parse_iso(s: str) -> date | None:
@@ -682,7 +731,7 @@ def build_pdf_bytes(payload: dict[str, Any]) -> bytes:
         return top_y
 
     def draw_section_heading(y: float, title: str) -> float:
-        c.setFont(_FONT_NAME, 14)
+        c.setFont(_FONT_BOLD, 14)
         c.setFillColor(colors.HexColor('#1E293B'))
         c.drawString(margin, y - 14, title)
         c.setStrokeColor(colors.HexColor('#243B6B'))
@@ -705,7 +754,7 @@ def build_pdf_bytes(payload: dict[str, Any]) -> bytes:
             c.setFillColor(colors.HexColor('#243B6B'))
             c.rect(margin, cur_y - row_h, sum(col_widths), row_h, fill=1, stroke=0)
             c.setFillColor(colors.white)
-            c.setFont(_FONT_NAME, 8.5)
+            c.setFont(_FONT_BOLD, 8.5)
             x = margin
             for h_txt, cw in zip(headers, col_widths):
                 c.drawString(x + 4, cur_y - row_h + 5, _truncate_text(c, h_txt, cw - 8, 8.5))
@@ -738,8 +787,9 @@ def build_pdf_bytes(payload: dict[str, Any]) -> bytes:
 
             fg = r.get('fg', '#1E293B')
             fs = r.get('font_size', 8.5)
+            font_to_use = _FONT_BOLD if r.get('is_summary') or r.get('bold') else _FONT_NAME
             c.setFillColor(colors.HexColor(fg))
-            c.setFont(_FONT_NAME, fs)
+            c.setFont(font_to_use, fs)
 
             x = margin
             aligns = r.get('aligns') or []
@@ -758,7 +808,7 @@ def build_pdf_bytes(payload: dict[str, Any]) -> bytes:
     # ── Chapter 1: Cover / Project Overview ──
     if sections.get('cover', True):
         y = start_page(L['sec_cover'])
-        c.setFont(_FONT_NAME, 22)
+        c.setFont(_FONT_BOLD, 22)
         c.setFillColor(colors.HexColor('#1E293B'))
         c.drawString(margin, y - 26, proj.get('name', ''))
         c.setStrokeColor(colors.HexColor('#243B6B'))
@@ -792,7 +842,7 @@ def build_pdf_bytes(payload: dict[str, Any]) -> bytes:
             c.setFont(_FONT_NAME, 8.5)
             c.setFillColor(colors.HexColor('#64748B'))
             c.drawString(cx + 10, cy - 16, lbl)
-            c.setFont(_FONT_NAME, 13)
+            c.setFont(_FONT_BOLD, 13)
             c.setFillColor(colors.HexColor('#0F172A'))
             c.drawString(cx + 10, cy - 36, _truncate_text(c, val, card_w - 20, 13))
 
