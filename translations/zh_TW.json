@@ -419,5 +419,23 @@
   "projects.wbs.err_self_link": "工作不可將自己設為前置工作。",
   "projects.wbs.err_ancestor_link": "子工作不可與自己的母工作互相設為前置關係。",
   "projects.wbs.err_cycle": "偵測到循環相依關係，無法設定此前置工作。",
-  "projects.wbs.err_indent_link": "無法縮排：此工作與目標母工作之間已有相依關係，請先移除前置設定。"
+  "projects.wbs.err_indent_link": "無法縮排：此工作與目標母工作之間已有相依關係，請先移除前置設定。",
+
+  "projects.gantt.scale_day": "日",
+  "projects.gantt.scale_week": "週",
+  "projects.gantt.scale_month": "月",
+  "projects.gantt.scale_quarter": "季",
+  "projects.gantt.zoom": "比例尺",
+  "projects.gantt.drag_resize": "左右拖曳調整 WBS 與甘特圖寬度",
+  "projects.gantt.empty": "新增工作後將自動繪製甘特圖。",
+
+  "projects.ms.chart_title": "專案里程碑時間軸",
+  "projects.ms.table_title": "里程碑清單",
+  "projects.ms.col_name": "里程碑名稱",
+  "projects.ms.col_status": "狀態",
+  "projects.ms.empty": "目前尚無里程碑，請在 WBS 表格勾選「里程碑」欄位。",
+  "projects.ms.status_done": "已完成",
+  "projects.ms.status_upcoming": "未完成",
+  "projects.ms.status_delayed": "延遲完成",
+  "projects.ms.status_overdue": "已逾期"
 }

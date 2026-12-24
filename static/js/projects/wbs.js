@@ -30,6 +30,7 @@
       chkCrit.addEventListener('change', () => {
         WBS.showCritical = chkCrit.checked;
         renderWBS();
+        if (window.ProjectGantt) window.ProjectGantt.render();
       });
     }
 
@@ -63,6 +64,8 @@
     ProjectStore.schedule = ProjectScheduler.computeSchedule(ProjectStore.data);
     renderWBS();
     updateSummaryBar();
+    if (window.ProjectGantt) window.ProjectGantt.render();
+    if (window.ProjectMilestones) window.ProjectMilestones.render();
   }
 
   function updateSummaryBar() {
@@ -534,7 +537,9 @@
     if (field === 'name') {
       task.name = el.value;
       setDirty(true);
-      return; // Avoid re-rendering DOM on every keystroke so cursor stays put
+      if (window.ProjectGantt) window.ProjectGantt.render();
+      if (window.ProjectMilestones) window.ProjectMilestones.render();
+      return; // Avoid re-rendering WBS DOM on every keystroke so cursor stays put
     }
 
     if (field === 'resource_name') {

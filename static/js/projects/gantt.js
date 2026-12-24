@@ -1,0 +1,477 @@
+// gantt.js — Pure SVG Gantt Chart with Timescale Zoom, Summary Enclosure, Dependency Arrows & Critical Path (P4)
+
+(function () {
+  'use strict';
+
+  const ROW_H = 38;       // Must match .wbs-table tbody tr height
+  const HEADER_H = 46;    // Two-tier timescale header height (matches WBS thead)
+  const MS_PER_DAY = 86400000;
+
+  const SCALE_PRESETS = {
+    day:     26,
+    week:    14,
+    month:   6,
+    quarter: 3,
+  };
+
+  const Gantt = {
+    scale: 'day',
+    pxPerDay: 26,
+    scrollSyncing: false,
+  };
+
+  function initGantt() {
+    const scaleBtns = document.querySelectorAll('[data-gantt-scale]');
+    scaleBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sc = btn.dataset.ganttScale;
+        Gantt.scale = sc;
+        Gantt.pxPerDay = SCALE_PRESETS[sc] || 20;
+        const slider = document.getElementById('ganttZoomSlider');
+        if (slider) slider.value = Gantt.pxPerDay;
+        updateScaleButtons();
+        renderGantt();
+      });
+    });
+
+    const slider = document.getElementById('ganttZoomSlider');
+    if (slider) {
+      slider.value = Gantt.pxPerDay;
+      slider.addEventListener('input', () => {
+        const px = parseFloat(slider.value);
+        if (!isNaN(px) && px >= 2) {
+          Gantt.pxPerDay = px;
+          if (px >= 20) Gantt.scale = 'day';
+          else if (px >= 10) Gantt.scale = 'week';
+          else if (px >= 4.5) Gantt.scale = 'month';
+          else Gantt.scale = 'quarter';
+          updateScaleButtons();
+          renderGantt();
+        }
+      });
+    }
+
+    setupSplitter();
+    setupScrollSync();
+    updateScaleButtons();
+  }
+
+  function updateScaleButtons() {
+    document.querySelectorAll('[data-gantt-scale]').forEach((btn) => {
+      btn.classList.toggle('btn--primary', btn.dataset.ganttScale === Gantt.scale);
+      btn.classList.toggle('btn--ghost', btn.dataset.ganttScale !== Gantt.scale);
+    });
+  }
+
+  function setupSplitter() {
+    const splitter = document.getElementById('wbsGanttSplitter');
+    const splitWrap = document.getElementById('wbsGanttSplit');
+    const leftPane = document.getElementById('wbsPane');
+    if (!splitter || !splitWrap || !leftPane) return;
+
+    let dragging = false;
+    splitter.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      dragging = true;
+      document.body.style.cursor = 'col-resize';
+      splitter.classList.add('wbs-splitter--active');
+    });
+
+    document.addEventListener('mousemove', (e) => {
+      if (!dragging) return;
+      const rect = splitWrap.getBoundingClientRect();
+      const relX = e.clientX - rect.left;
+      const minW = 280;
+      const maxW = Math.max(minW, rect.width - 260);
+      const clamped = Math.max(minW, Math.min(maxW, relX));
+      leftPane.style.flex = `0 0 ${clamped}px`;
+    });
+
+    document.addEventListener('mouseup', () => {
+      if (!dragging) return;
+      dragging = false;
+      document.body.style.cursor = '';
+      splitter.classList.remove('wbs-splitter--active');
+    });
+  }
+
+  function setupScrollSync() {
+    const wbsScroll = document.getElementById('wbsPane');
+    const ganttScroll = document.getElementById('ganttScroll');
+    if (!wbsScroll || !ganttScroll) return;
+
+    wbsScroll.addEventListener('scroll', () => {
+      if (Gantt.scrollSyncing) return;
+      Gantt.scrollSyncing = true;
+      ganttScroll.scrollTop = wbsScroll.scrollTop;
+      requestAnimationFrame(() => { Gantt.scrollSyncing = false; });
+    });
+
+    ganttScroll.addEventListener('scroll', () => {
+      if (Gantt.scrollSyncing) return;
+      Gantt.scrollSyncing = true;
+      wbsScroll.scrollTop = ganttScroll.scrollTop;
+      requestAnimationFrame(() => { Gantt.scrollSyncing = false; });
+    });
+  }
+
+  function escSvg(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function dateFromIdx(idx) {
+    return new Date(idx * MS_PER_DAY);
+  }
+
+  function formatShortDate(idx) {
+    const d = dateFromIdx(idx);
+    return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
+  }
+
+  function renderGantt() {
+    const container = document.getElementById('ganttSvgWrap');
+    if (!container || !ProjectStore.data || !ProjectStore.schedule) return;
+
+    const tasks = ProjectStore.data.tasks || [];
+    const links = ProjectStore.data.task_links || [];
+    const sched = ProjectStore.schedule;
+    const showCritical = document.getElementById('chkShowCritical')?.checked ?? true;
+
+    const visibleRows = [];
+    for (const t of tasks) {
+      const r = sched.results.get(t.id);
+      if (r && r.visible) {
+        visibleRows.push({ task: t, res: r });
+      }
+    }
+
+    if (visibleRows.length === 0) {
+      container.innerHTML = `<div class="gantt-empty">${escSvg(window.PT.gantt_empty)}</div>`;
+      return;
+    }
+
+    const rowIndexMap = new Map();
+    visibleRows.forEach((item, idx) => rowIndexMap.set(item.task.id, idx));
+
+    // Timeline date bounds with comfortable padding
+    const padBefore = Gantt.pxPerDay >= 14 ? 3 : 7;
+    const padAfter = Gantt.pxPerDay >= 14 ? 10 : 21;
+    const minIdx = Math.min(sched.projectStartIdx, ...visibleRows.map((v) => v.res.startIdx)) - padBefore;
+    const maxIdx = Math.max(sched.projectFinishIdx, ...visibleRows.map((v) => v.res.effectiveFinishIdx)) + padAfter;
+    const totalDays = Math.max(14, maxIdx - minIdx + 1);
+
+    const pxPerDay = Gantt.pxPerDay;
+    const chartWidth = Math.max(600, Math.ceil(totalDays * pxPerDay));
+    const bodyHeight = visibleRows.length * ROW_H;
+    const totalHeight = HEADER_H + bodyHeight;
+
+    const dayToX = (dayIdx) => (dayIdx - minIdx) * pxPerDay;
+
+    // ── 1. Build Header (Top Tier + Bottom Tier) & Grid Lines ──
+    const topCells = [];
+    const botCells = [];
+    const nonWorkRects = [];
+    const gridLines = [];
+
+    // Non-workday shading (when day columns are wide enough to read)
+    if (pxPerDay >= 8) {
+      for (let d = minIdx; d <= maxIdx; d++) {
+        if (!sched.cal.isWorkday(d)) {
+          nonWorkRects.push(
+            `<rect x="${dayToX(d)}" y="${HEADER_H}" width="${pxPerDay}" height="${bodyHeight}" fill="rgba(255,255,255,0.032)"/>`
+          );
+        }
+      }
+    }
+
+    // Header tiers based on scale
+    if (Gantt.scale === 'day' || Gantt.scale === 'week') {
+      // Top tier: Year-Month
+      let curYM = '';
+      let segStart = minIdx;
+      for (let d = minIdx; d <= maxIdx + 1; d++) {
+        const dt = dateFromIdx(d);
+        const ym = d <= maxIdx ? `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}` : '';
+        if (ym !== curYM) {
+          if (curYM) {
+            const x = dayToX(segStart);
+            const w = (d - segStart) * pxPerDay;
+            topCells.push(
+              `<rect x="${x}" y="0" width="${w}" height="22" fill="#242840" stroke="#2e3450" stroke-width="1"/>` +
+              (w >= 46 ? `<text x="${x + 6}" y="15" fill="#dde3f0" font-size="11" font-weight="600">${curYM}</text>` : '')
+            );
+          }
+          curYM = ym;
+          segStart = d;
+        }
+      }
+
+      if (Gantt.scale === 'day') {
+        for (let d = minIdx; d <= maxIdx; d++) {
+          const x = dayToX(d);
+          const dt = dateFromIdx(d);
+          const isWknd = !sched.cal.isWorkday(d);
+          botCells.push(
+            `<rect x="${x}" y="22" width="${pxPerDay}" height="24" fill="${isWknd ? '#1a1e2e' : '#1e2236'}" stroke="#2e3450" stroke-width="0.6"/>` +
+            `<text x="${x + pxPerDay / 2}" y="38" text-anchor="middle" fill="${isWknd ? '#5a6278' : '#8893a8'}" font-size="10.5">${dt.getUTCDate()}</text>`
+          );
+          gridLines.push(`<line x1="${x}" y1="${HEADER_H}" x2="${x}" y2="${totalHeight}" stroke="#252a42" stroke-width="0.6"/>`);
+        }
+      } else {
+        // Week ticks (every Monday)
+        for (let d = minIdx; d <= maxIdx; d++) {
+          const dow = (((d + 3) % 7) + 7) % 7; // 0 = Mon
+          if (dow === 0 || d === minIdx) {
+            const x = dayToX(d);
+            const w = Math.min(7 - (dow === 0 ? 0 : dow), maxIdx - d + 1) * pxPerDay;
+            botCells.push(
+              `<rect x="${x}" y="22" width="${w}" height="24" fill="#1e2236" stroke="#2e3450" stroke-width="0.8"/>` +
+              (w >= 26 ? `<text x="${x + 4}" y="38" fill="#8893a8" font-size="10.5">${formatShortDate(d)}</text>` : '')
+            );
+            gridLines.push(`<line x1="${x}" y1="${HEADER_H}" x2="${x}" y2="${totalHeight}" stroke="#2a304a" stroke-width="0.8"/>`);
+          }
+        }
+      }
+    } else {
+      // Month / Quarter scales: Top tier = Year, Bottom tier = Month or Quarter
+      let curY = '';
+      let yStart = minIdx;
+      for (let d = minIdx; d <= maxIdx + 1; d++) {
+        const y = d <= maxIdx ? String(dateFromIdx(d).getUTCFullYear()) : '';
+        if (y !== curY) {
+          if (curY) {
+            const x = dayToX(yStart);
+            const w = (d - yStart) * pxPerDay;
+            topCells.push(
+              `<rect x="${x}" y="0" width="${w}" height="22" fill="#242840" stroke="#2e3450" stroke-width="1"/>` +
+              (w >= 34 ? `<text x="${x + 6}" y="15" fill="#dde3f0" font-size="11" font-weight="600">${curY}</text>` : '')
+            );
+          }
+          curY = y;
+          yStart = d;
+        }
+      }
+
+      let curSeg = '';
+      let segStart = minIdx;
+      for (let d = minIdx; d <= maxIdx + 1; d++) {
+        const dt = dateFromIdx(d);
+        let seg = '';
+        if (d <= maxIdx) {
+          if (Gantt.scale === 'month') {
+            seg = `${dt.getUTCFullYear()}-${dt.getUTCMonth() + 1}`;
+          } else {
+            const q = Math.floor(dt.getUTCMonth() / 3) + 1;
+            seg = `${dt.getUTCFullYear()}-Q${q}`;
+          }
+        }
+        if (seg !== curSeg) {
+          if (curSeg) {
+            const x = dayToX(segStart);
+            const w = (d - segStart) * pxPerDay;
+            const label = Gantt.scale === 'month'
+              ? `${curSeg.split('-')[1]}M`
+              : curSeg.split('-')[1];
+            botCells.push(
+              `<rect x="${x}" y="22" width="${w}" height="24" fill="#1e2236" stroke="#2e3450" stroke-width="0.8"/>` +
+              (w >= 22 ? `<text x="${x + w / 2}" y="38" text-anchor="middle" fill="#8893a8" font-size="10.5">${label}</text>` : '')
+            );
+            gridLines.push(`<line x1="${x}" y1="${HEADER_H}" x2="${x}" y2="${totalHeight}" stroke="#2a304a" stroke-width="0.8"/>`);
+          }
+          curSeg = seg;
+          segStart = d;
+        }
+      }
+    }
+
+    // Horizontal row lines
+    const rowBgLines = [];
+    for (let i = 0; i < visibleRows.length; i++) {
+      const y = HEADER_H + i * ROW_H;
+      const isSummary = visibleRows[i].res.isSummary;
+      rowBgLines.push(
+        `<rect x="0" y="${y}" width="${chartWidth}" height="${ROW_H}" fill="${isSummary ? 'rgba(255,255,255,0.02)' : 'transparent'}" data-gantt-row="${visibleRows[i].task.id}"/>` +
+        `<line x1="0" y1="${y + ROW_H}" x2="${chartWidth}" y2="${y + ROW_H}" stroke="#252a42" stroke-width="0.8"/>`
+      );
+    }
+
+    // ── 2. Summary Enclosure Boxes (subtasks visually enclosed in parent) ──
+    const enclosureBoxes = [];
+    for (let i = 0; i < visibleRows.length; i++) {
+      const { task, res } = visibleRows[i];
+      if (!res.isSummary) continue;
+      const m = sched.meta.get(task.id);
+      if (!m || m.descendantIds.length === 0) continue;
+
+      // Find deepest visible descendant row index
+      let lastRowIdx = i;
+      for (const did of m.descendantIds) {
+        const di = rowIndexMap.get(did);
+        if (di !== undefined && di > lastRowIdx) {
+          lastRowIdx = di;
+        }
+      }
+      if (lastRowIdx <= i) continue; // collapsed
+
+      const x1 = dayToX(res.startIdx) - 3;
+      const x2 = dayToX(res.effectiveFinishIdx + 1) + 3;
+      const y1 = HEADER_H + i * ROW_H + 4;
+      const y2 = HEADER_H + (lastRowIdx + 1) * ROW_H - 3;
+      const alpha = Math.min(0.18, 0.06 + (res.level - 1) * 0.045);
+      const borderAlpha = Math.min(0.55, 0.28 + (res.level - 1) * 0.1);
+      enclosureBoxes.push(
+        `<rect x="${x1}" y="${y1}" width="${Math.max(12, x2 - x1)}" height="${y2 - y1}" rx="6" ` +
+        `fill="rgba(91,138,245,${alpha.toFixed(3)})" stroke="rgba(91,138,245,${borderAlpha.toFixed(2)})" stroke-width="1" stroke-dasharray="4,2"/>`
+      );
+    }
+
+    // ── 3. Dependency Arrows (FS / SS / FF / SF) ──
+    const arrowEls = [];
+    for (const lk of links) {
+      const pIdx = rowIndexMap.get(lk.predecessor_id);
+      const sIdx = rowIndexMap.get(lk.successor_id);
+      if (pIdx === undefined || sIdx === undefined) continue;
+
+      const pRes = visibleRows[pIdx].res;
+      const sRes = visibleRows[sIdx].res;
+      const pTask = visibleRows[pIdx].task;
+      const sTask = visibleRows[sIdx].task;
+      const type = (lk.type || 'FS').toUpperCase();
+
+      const pIsMs = !pRes.isSummary && !!pTask.is_milestone;
+      const sIsMs = !sRes.isSummary && !!sTask.is_milestone;
+
+      const pStartX = pIsMs ? dayToX(pRes.startIdx) + pxPerDay / 2 - 7 : dayToX(pRes.startIdx);
+      const pEndX = pIsMs ? dayToX(pRes.startIdx) + pxPerDay / 2 + 7 : dayToX(pRes.effectiveFinishIdx + 1);
+      const sStartX = sIsMs ? dayToX(sRes.startIdx) + pxPerDay / 2 - 7 : dayToX(sRes.startIdx);
+      const sEndX = sIsMs ? dayToX(sRes.startIdx) + pxPerDay / 2 + 7 : dayToX(sRes.effectiveFinishIdx + 1);
+
+      const y1 = HEADER_H + pIdx * ROW_H + ROW_H / 2;
+      const y2 = HEADER_H + sIdx * ROW_H + ROW_H / 2;
+
+      const xFrom = (type === 'SS' || type === 'SF') ? pStartX : pEndX;
+      const xTo = (type === 'FF' || type === 'SF') ? sEndX : sStartX;
+      const dirFrom = (type === 'SS' || type === 'SF') ? -1 : 1;
+      const dirTo = (type === 'FF' || type === 'SF') ? 1 : -1;
+
+      const isCritLink = showCritical && pRes.isCritical && sRes.isCritical;
+      const stroke = isCritLink ? '#e05555' : '#7b89a8';
+      const marker = isCritLink ? 'url(#ganttArrowCrit)' : 'url(#ganttArrow)';
+
+      const stub = 10;
+      let pts;
+      const xOut = xFrom + dirFrom * stub;
+      const xIn = xTo + dirTo * stub;
+
+      if ((dirFrom === 1 && xOut <= xIn) || (dirFrom === -1 && xOut >= xIn)) {
+        const midX = (xOut + xIn) / 2;
+        pts = `${xFrom},${y1} ${midX},${y1} ${midX},${y2} ${xTo},${y2}`;
+      } else {
+        const midY = y2 > y1 ? y1 + ROW_H / 2 : y1 - ROW_H / 2;
+        pts = `${xFrom},${y1} ${xOut},${y1} ${xOut},${midY} ${xIn},${midY} ${xIn},${y2} ${xTo},${y2}`;
+      }
+
+      arrowEls.push(
+        `<polyline points="${pts}" fill="none" stroke="${stroke}" stroke-width="${isCritLink ? 1.5 : 1.15}" marker-end="${marker}" opacity="0.88"/>`
+      );
+    }
+
+    // ── 4. Task Bars, Summary Brackets & Milestones ──
+    const barEls = [];
+    for (let i = 0; i < visibleRows.length; i++) {
+      const { task, res } = visibleRows[i];
+      const yCenter = HEADER_H + i * ROW_H + ROW_H / 2;
+      const isCrit = showCritical && res.isCritical;
+      const isMs = !res.isSummary && !!task.is_milestone;
+
+      const xStart = dayToX(res.startIdx);
+      const xEnd = dayToX(res.effectiveFinishIdx + 1);
+      const barW = Math.max(6, xEnd - xStart);
+
+      if (res.isSummary) {
+        // Classic MS Project bracketed summary bar
+        const topY = HEADER_H + i * ROW_H + 10;
+        const barH = 9;
+        const color = isCrit ? '#e05555' : '#94a8d8';
+        const progW = Math.round(barW * (res.percentComplete / 100));
+        barEls.push(
+          `<g class="gantt-bar-summary">` +
+            `<rect x="${xStart}" y="${topY}" width="${barW}" height="${barH}" rx="2" fill="${color}" opacity="0.45"/>` +
+            (progW > 0 ? `<rect x="${xStart}" y="${topY}" width="${progW}" height="${barH}" rx="2" fill="${color}"/>` : '') +
+            `<polygon points="${xStart},${topY + barH} ${xStart + 6},${topY + barH} ${xStart},${topY + barH + 6}" fill="${color}"/>` +
+            `<polygon points="${xStart + barW},${topY + barH} ${xStart + barW - 6},${topY + barH} ${xStart + barW},${topY + barH + 6}" fill="${color}"/>` +
+            `<text x="${xStart + barW + 8}" y="${topY + 9}" fill="#dde3f0" font-size="11" font-weight="600">${escSvg(task.name)} (${res.percentComplete}%)</text>` +
+          `</g>`
+        );
+      } else if (isMs) {
+        // Milestone diamond ◆
+        const cx = xStart + pxPerDay / 2;
+        const r = 7;
+        const fill = isCrit ? '#e05555' : '#f5b95b';
+        barEls.push(
+          `<g class="gantt-bar-ms">` +
+            `<polygon points="${cx},${yCenter - r} ${cx + r},${yCenter} ${cx},${yCenter + r} ${cx - r},${yCenter}" fill="${fill}" stroke="#141720" stroke-width="1"/>` +
+            `<text x="${cx + r + 7}" y="${yCenter + 4}" fill="${fill}" font-size="11.5" font-weight="600">${escSvg(task.name)} (${escSvg(res.startStr)})</text>` +
+          `</g>`
+        );
+      } else {
+        // Regular task bar
+        const barH = 18;
+        const topY = yCenter - barH / 2;
+        const baseColor = isCrit ? 'rgba(224,85,85,0.45)' : 'rgba(91,138,245,0.42)';
+        const borderColor = isCrit ? '#e05555' : '#5b8af5';
+        const progColor = isCrit ? '#e05555' : '#5b8af5';
+        const progW = Math.round(barW * (res.percentComplete / 100));
+        const label = `${task.name}${res.isOverdue ? ' ⚠️' : ''}`;
+
+        barEls.push(
+          `<g class="gantt-bar-task">` +
+            `<rect x="${xStart}" y="${topY}" width="${barW}" height="${barH}" rx="4" fill="${baseColor}" stroke="${borderColor}" stroke-width="1.2"/>` +
+            (progW > 0 ? `<rect x="${xStart}" y="${topY}" width="${progW}" height="${barH}" rx="4" fill="${progColor}"/>` : '') +
+            `<text x="${xStart + barW + 7}" y="${yCenter + 4}" fill="${isCrit ? '#ff9b9b' : '#cbd4e6'}" font-size="11">${escSvg(label)}</text>` +
+          `</g>`
+        );
+      }
+    }
+
+    // ── 5. Today Vertical Line ──
+    const todayIdx = ProjectScheduler.getTodayIdx();
+    let todayLineHtml = '';
+    if (todayIdx >= minIdx && todayIdx <= maxIdx) {
+      const tx = dayToX(todayIdx) + pxPerDay / 2;
+      todayLineHtml =
+        `<line x1="${tx}" y1="${HEADER_H}" x2="${tx}" y2="${totalHeight}" stroke="#e05555" stroke-width="1.4" stroke-dasharray="4,3"/>` +
+        `<rect x="${tx - 18}" y="2" width="36" height="16" rx="3" fill="#e05555"/>` +
+        `<text x="${tx}" y="13" text-anchor="middle" fill="#fff" font-size="9.5" font-weight="700">TODAY</text>`;
+    }
+
+    container.innerHTML = `
+      <svg width="${chartWidth}" height="${totalHeight}" xmlns="http://www.w3.org/2000/svg" class="gantt-svg">
+        <defs>
+          <marker id="ganttArrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0,1 L7,4 L0,7 z" fill="#7b89a8"/>
+          </marker>
+          <marker id="ganttArrowCrit" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0,1 L7,4 L0,7 z" fill="#e05555"/>
+          </marker>
+        </defs>
+        <g class="gantt-nonwork">${nonWorkRects.join('')}</g>
+        <g class="gantt-grid">${gridLines.join('')}${rowBgLines.join('')}</g>
+        <g class="gantt-enclosures">${enclosureBoxes.join('')}</g>
+        <g class="gantt-arrows">${arrowEls.join('')}</g>
+        <g class="gantt-bars">${barEls.join('')}</g>
+        <g class="gantt-header">${topCells.join('')}${botCells.join('')}</g>
+        <g class="gantt-today">${todayLineHtml}</g>
+      </svg>
+    `;
+  }
+
+  window.ProjectGantt = {
+    init: initGantt,
+    render: renderGantt,
+  };
+})();

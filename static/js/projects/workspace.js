@@ -23,6 +23,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupInfoForm();
   setupExceptionsForm();
   setupUnsavedGuard();
+  if (window.ProjectGantt) window.ProjectGantt.init();
   if (window.ProjectWBS) window.ProjectWBS.init();
 
   loadProjectFromServer();

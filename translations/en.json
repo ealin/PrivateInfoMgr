@@ -419,5 +419,23 @@
   "projects.wbs.err_self_link": "A task cannot depend on itself.",
   "projects.wbs.err_ancestor_link": "A subtask cannot have a dependency with its own summary ancestor.",
   "projects.wbs.err_cycle": "Circular dependency detected. Predecessor rejected.",
-  "projects.wbs.err_indent_link": "Cannot indent: a dependency already exists with the target parent task."
+  "projects.wbs.err_indent_link": "Cannot indent: a dependency already exists with the target parent task.",
+
+  "projects.gantt.scale_day": "Day",
+  "projects.gantt.scale_week": "Week",
+  "projects.gantt.scale_month": "Month",
+  "projects.gantt.scale_quarter": "Quarter",
+  "projects.gantt.zoom": "Scale",
+  "projects.gantt.drag_resize": "Drag to resize WBS & Gantt panes",
+  "projects.gantt.empty": "Add tasks to display the Gantt chart.",
+
+  "projects.ms.chart_title": "Project Milestone Timeline",
+  "projects.ms.table_title": "Milestone List",
+  "projects.ms.col_name": "Milestone Name",
+  "projects.ms.col_status": "Status",
+  "projects.ms.empty": "No milestones yet. Check the \"MS\" column in the WBS table.",
+  "projects.ms.status_done": "Completed",
+  "projects.ms.status_upcoming": "Upcoming",
+  "projects.ms.status_delayed": "Delayed",
+  "projects.ms.status_overdue": "Overdue"
 }

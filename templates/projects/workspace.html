@@ -152,43 +152,93 @@
             <input type="checkbox" id="chkShowFloat">
             {{ t('projects.wbs.show_float') }}
           </label>
+          <span class="wbs-toolbar-sep"></span>
+          <button type="button" class="btn btn--primary btn--sm" data-gantt-scale="day">{{ t('projects.gantt.scale_day') }}</button>
+          <button type="button" class="btn btn--ghost btn--sm" data-gantt-scale="week">{{ t('projects.gantt.scale_week') }}</button>
+          <button type="button" class="btn btn--ghost btn--sm" data-gantt-scale="month">{{ t('projects.gantt.scale_month') }}</button>
+          <button type="button" class="btn btn--ghost btn--sm" data-gantt-scale="quarter">{{ t('projects.gantt.scale_quarter') }}</button>
+          <label class="gantt-zoom-wrap">
+            <span>{{ t('projects.gantt.zoom') }}</span>
+            <input type="range" id="ganttZoomSlider" min="2" max="44" step="1" value="26">
+          </label>
         </div>
         <div class="wbs-summary-bar" id="wbsSummaryBar"></div>
       </div>
 
-      <div class="wbs-table-wrap">
-        <table class="wbs-table">
-          <thead>
-            <tr>
-              <th style="text-align:center">{{ t('projects.wbs.col.id') }}</th>
-              <th>{{ t('projects.wbs.col.wbs') }}</th>
-              <th>{{ t('projects.wbs.col.name') }}</th>
-              <th style="text-align:center">{{ t('projects.wbs.col.duration') }}</th>
-              <th>{{ t('projects.wbs.col.start') }}</th>
-              <th>{{ t('projects.wbs.col.planned_finish') }}</th>
-              <th>{{ t('projects.wbs.col.actual_finish') }}</th>
-              <th style="text-align:center">{{ t('projects.wbs.col.percent') }}</th>
-              <th>{{ t('projects.wbs.col.predecessors') }}</th>
-              <th>{{ t('projects.wbs.col.resource_type') }}</th>
-              <th>{{ t('projects.wbs.col.resource_name') }}</th>
-              <th style="text-align:center">{{ t('projects.wbs.col.units') }}</th>
-              <th style="text-align:center">{{ t('projects.wbs.col.milestone') }}</th>
-              <th id="thWbsFloat" style="text-align:center;display:none">{{ t('projects.wbs.col.float') }}</th>
-              <th style="text-align:center">{{ t('projects.wbs.col.note') }}</th>
-            </tr>
-          </thead>
-          <tbody id="wbsTbody">
-            <tr><td colspan="14" class="text-center text-muted" style="padding:32px">{{ t('projects.wbs.empty') }}</td></tr>
-          </tbody>
-        </table>
+      <div class="wbs-gantt-split" id="wbsGanttSplit">
+        <div class="wbs-pane" id="wbsPane">
+          <div class="wbs-table-wrap">
+            <table class="wbs-table">
+              <thead>
+                <tr>
+                  <th style="text-align:center">{{ t('projects.wbs.col.id') }}</th>
+                  <th>{{ t('projects.wbs.col.wbs') }}</th>
+                  <th>{{ t('projects.wbs.col.name') }}</th>
+                  <th style="text-align:center">{{ t('projects.wbs.col.duration') }}</th>
+                  <th>{{ t('projects.wbs.col.start') }}</th>
+                  <th>{{ t('projects.wbs.col.planned_finish') }}</th>
+                  <th>{{ t('projects.wbs.col.actual_finish') }}</th>
+                  <th style="text-align:center">{{ t('projects.wbs.col.percent') }}</th>
+                  <th>{{ t('projects.wbs.col.predecessors') }}</th>
+                  <th>{{ t('projects.wbs.col.resource_type') }}</th>
+                  <th>{{ t('projects.wbs.col.resource_name') }}</th>
+                  <th style="text-align:center">{{ t('projects.wbs.col.units') }}</th>
+                  <th style="text-align:center">{{ t('projects.wbs.col.milestone') }}</th>
+                  <th id="thWbsFloat" style="text-align:center;display:none">{{ t('projects.wbs.col.float') }}</th>
+                  <th style="text-align:center">{{ t('projects.wbs.col.note') }}</th>
+                </tr>
+              </thead>
+              <tbody id="wbsTbody">
+                <tr><td colspan="14" class="text-center text-muted" style="padding:32px">{{ t('projects.wbs.empty') }}</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="wbs-splitter" id="wbsGanttSplitter" title="{{ t('projects.gantt.drag_resize') }}"></div>
+
+        <div class="gantt-pane">
+          <div class="gantt-scroll" id="ganttScroll">
+            <div id="ganttSvgWrap"></div>
+          </div>
+        </div>
       </div>
     </section>
 
     <!-- Tab 3: Milestones (P5) -->
     <section class="proj-tab-panel" id="panel-milestones" hidden>
-      <div class="proj-phase-placeholder">
-        <h3 style="margin-bottom:8px;color:var(--text)">{{ t('projects.tab.milestones') }}</h3>
-        <p>{{ t('projects.placeholder.p5_milestones') }}</p>
+      <div class="ms-card">
+        <div class="proj-panel-header">
+          <h2 class="proj-panel-title">{{ t('projects.ms.chart_title') }}</h2>
+          <div class="ms-legend">
+            <span class="ms-legend-item"><span style="color:#4caf7d;font-size:15px">◆</span> {{ t('projects.ms.status_done') }}</span>
+            <span class="ms-legend-item"><span style="color:#5b8af5;font-size:15px">◇</span> {{ t('projects.ms.status_upcoming') }}</span>
+            <span class="ms-legend-item"><span style="color:#e05555;font-size:15px">◆</span> {{ t('projects.ms.status_delayed') }}</span>
+          </div>
+        </div>
+        <div class="ms-svg-scroll" id="milestoneSvgWrap"></div>
+      </div>
+
+      <div class="ms-card">
+        <div class="proj-panel-header">
+          <h2 class="proj-panel-title">{{ t('projects.ms.table_title') }}</h2>
+        </div>
+        <div class="table-wrap">
+          <table class="records-table">
+            <thead>
+              <tr>
+                <th style="width:90px">{{ t('projects.wbs.col.wbs') }}</th>
+                <th>{{ t('projects.ms.col_name') }}</th>
+                <th style="width:150px">{{ t('projects.wbs.col.planned_finish') }}</th>
+                <th style="width:150px">{{ t('projects.wbs.col.actual_finish') }}</th>
+                <th style="width:120px">{{ t('projects.ms.col_status') }}</th>
+              </tr>
+            </thead>
+            <tbody id="milestoneTbody">
+              <tr><td colspan="5" class="text-center text-muted" style="padding:24px">{{ t('projects.ms.empty') }}</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
 
@@ -231,6 +281,8 @@
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/projects/scheduler.js') }}"></script>
+<script src="{{ url_for('static', filename='js/projects/gantt.js') }}"></script>
+<script src="{{ url_for('static', filename='js/projects/milestones.js') }}"></script>
 <script src="{{ url_for('static', filename='js/projects/wbs.js') }}"></script>
 <script src="{{ url_for('static', filename='js/projects/workspace.js') }}"></script>
 {% endblock %}
