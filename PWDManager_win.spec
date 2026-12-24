@@ -28,6 +28,10 @@ a = Analysis(
         'werkzeug',
         'werkzeug.serving',
         'werkzeug.routing',
+        # Projects export
+        'openpyxl',
+        'reportlab',
+        'reportlab.pdfbase.cidfonts',
     ],
     hookspath=[],
     hooksconfig={},
