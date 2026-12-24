@@ -11,6 +11,7 @@
   "module.bucket_list": "Life Bucket List",
   "module.stocks":      "Fractional Shares",
   "module.ideas":       "IDEA Collection",
+  "module.projects":    "Personal Projects",
 
   "places.brand":      "Places I Want to Go",
   "places.page_title": "Select Database — Places",

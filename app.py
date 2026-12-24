@@ -72,6 +72,11 @@ def ideas():
     return render_template('placeholder.html', module_key='module.ideas')
 
 
+@app.route('/projects/')
+def projects():
+    return render_template('placeholder.html', module_key='module.projects')
+
+
 @app.route('/api/system/backup')
 def system_backup():
     try:
