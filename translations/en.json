@@ -426,6 +426,10 @@
   "projects.gantt.scale_month": "Month",
   "projects.gantt.scale_quarter": "Quarter",
   "projects.gantt.zoom": "Scale",
+  "projects.gantt.left_label": "Bar Left",
+  "projects.gantt.left_label_none": "Blank",
+  "projects.gantt.left_label_resource": "Resource Name",
+  "projects.gantt.left_label_finish": "Est. Finish (MM/DD)",
   "projects.gantt.drag_resize": "Drag to resize WBS & Gantt panes",
   "projects.gantt.empty": "Add tasks to display the Gantt chart.",
 

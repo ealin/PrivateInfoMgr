@@ -545,6 +545,7 @@
     if (field === 'resource_name') {
       task.resource_name = el.value;
       setDirty(true);
+      if (window.ProjectGantt) window.ProjectGantt.render();
       return;
     }
 
@@ -641,6 +642,7 @@
     if (field === 'resource_type_id') {
       task.resource_type_id = el.value ? parseInt(el.value, 10) : null;
       setDirty(true);
+      if (window.ProjectGantt) window.ProjectGantt.render();
       return;
     }
 

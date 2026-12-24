@@ -161,6 +161,15 @@
             <span>{{ t('projects.gantt.zoom') }}</span>
             <input type="range" id="ganttZoomSlider" min="2" max="44" step="1" value="26">
           </label>
+          <span class="wbs-toolbar-sep"></span>
+          <label class="gantt-zoom-wrap">
+            <span>{{ t('projects.gantt.left_label') }}</span>
+            <select id="ganttLeftLabelSelect" class="proj-select" style="padding:3px 8px;font-size:12px">
+              <option value="none" selected>{{ t('projects.gantt.left_label_none') }}</option>
+              <option value="resource">{{ t('projects.gantt.left_label_resource') }}</option>
+              <option value="finish_date">{{ t('projects.gantt.left_label_finish') }}</option>
+            </select>
+          </label>
         </div>
         <div class="wbs-summary-bar" id="wbsSummaryBar"></div>
       </div>

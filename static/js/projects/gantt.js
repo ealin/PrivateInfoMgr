@@ -17,6 +17,7 @@
   const Gantt = {
     scale: 'day',
     pxPerDay: 26,
+    leftLabelMode: 'none', // 'none' | 'resource' | 'finish_date'
     scrollSyncing: false,
   };
 
@@ -48,6 +49,15 @@
           updateScaleButtons();
           renderGantt();
         }
+      });
+    }
+
+    const leftLabelSel = document.getElementById('ganttLeftLabelSelect');
+    if (leftLabelSel) {
+      leftLabelSel.value = Gantt.leftLabelMode;
+      leftLabelSel.addEventListener('change', () => {
+        Gantt.leftLabelMode = leftLabelSel.value || 'none';
+        renderGantt();
       });
     }
 
@@ -165,17 +175,35 @@
     const totalDays = Math.max(14, maxIdx - minIdx + 1);
 
     const pxPerDay = Gantt.pxPerDay;
-    const chartWidth = Math.max(600, Math.ceil(totalDays * pxPerDay));
+    const extraLeftPx = Gantt.leftLabelMode !== 'none' ? 96 : 0;
+    const chartWidth = Math.max(600, extraLeftPx + Math.ceil(totalDays * pxPerDay));
     const bodyHeight = visibleRows.length * ROW_H;
     const totalHeight = HEADER_H + bodyHeight;
 
-    const dayToX = (dayIdx) => (dayIdx - minIdx) * pxPerDay;
+    const dayToX = (dayIdx) => extraLeftPx + (dayIdx - minIdx) * pxPerDay;
+
+    // Resource type id -> name lookup (fallback if resource_name is empty)
+    const resTypeNameMap = new Map();
+    for (const rt of (ProjectStore.data.resource_types || [])) {
+      resTypeNameMap.set(rt.id, rt.name || '');
+    }
+
+    const formatMonthDay = (idx) => {
+      const dt = dateFromIdx(idx);
+      const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+      const d = String(dt.getUTCDate()).padStart(2, '0');
+      return `${m}/${d}`;
+    };
 
     // ── 1. Build Header (Top Tier + Bottom Tier) & Grid Lines ──
     const topCells = [];
     const botCells = [];
     const nonWorkRects = [];
     const gridLines = [];
+
+    if (extraLeftPx > 0) {
+      topCells.push(`<rect x="0" y="0" width="${extraLeftPx}" height="${HEADER_H}" fill="#1e2236" stroke="#2e3450" stroke-width="0.8"/>`);
+    }
 
     // Non-workday shading (when day columns are wide enough to read)
     if (pxPerDay >= 8) {
@@ -428,8 +456,19 @@
         const progW = Math.round(barW * (res.percentComplete / 100));
         const label = `${task.name}${res.isOverdue ? ' ⚠️' : ''}`;
 
+        let leftLabelText = '';
+        if (Gantt.leftLabelMode === 'resource') {
+          leftLabelText = (task.resource_name || '').trim() || resTypeNameMap.get(task.resource_type_id) || '';
+        } else if (Gantt.leftLabelMode === 'finish_date') {
+          leftLabelText = formatMonthDay(res.plannedFinishIdx);
+        }
+        const leftLabelSvg = leftLabelText
+          ? `<text x="${xStart - 7}" y="${yCenter + 4}" text-anchor="end" fill="#9aa6c0" font-size="11">${escSvg(leftLabelText)}</text>`
+          : '';
+
         barEls.push(
           `<g class="gantt-bar-task">` +
+            leftLabelSvg +
             `<rect x="${xStart}" y="${topY}" width="${barW}" height="${barH}" rx="4" fill="${baseColor}" stroke="${borderColor}" stroke-width="1.2"/>` +
             (progW > 0 ? `<rect x="${xStart}" y="${topY}" width="${progW}" height="${barH}" rx="4" fill="${progColor}"/>` : '') +
             `<text x="${xStart + barW + 7}" y="${yCenter + 4}" fill="${isCrit ? '#ff9b9b' : '#cbd4e6'}" font-size="11">${escSvg(label)}</text>` +

@@ -426,6 +426,10 @@
   "projects.gantt.scale_month": "月",
   "projects.gantt.scale_quarter": "季",
   "projects.gantt.zoom": "比例尺",
+  "projects.gantt.left_label": "長條左側",
+  "projects.gantt.left_label_none": "空白",
+  "projects.gantt.left_label_resource": "資源名稱",
+  "projects.gantt.left_label_finish": "預計完成日 (MM/DD)",
   "projects.gantt.drag_resize": "左右拖曳調整 WBS 與甘特圖寬度",
   "projects.gantt.empty": "新增工作後將自動繪製甘特圖。",
 
