@@ -433,7 +433,8 @@
 
 .wbs-table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   min-width: 1220px;
 }
 
@@ -663,6 +664,71 @@
   z-index: 3;
   height: 46px;
   box-sizing: border-box;
+}
+
+/* Freeze ID, WBS, and Task Name columns on horizontal scroll */
+.wbs-pane .wbs-table th:nth-child(1),
+.wbs-pane .wbs-table td:nth-child(1) {
+  position: sticky;
+  left: 0;
+  width: 42px;
+  min-width: 42px;
+  max-width: 42px;
+  box-sizing: border-box;
+}
+
+.wbs-pane .wbs-table th:nth-child(2),
+.wbs-pane .wbs-table td:nth-child(2) {
+  position: sticky;
+  left: 42px;
+  width: 64px;
+  min-width: 64px;
+  max-width: 64px;
+  box-sizing: border-box;
+}
+
+.wbs-pane .wbs-table th:nth-child(3),
+.wbs-pane .wbs-table td:nth-child(3) {
+  position: sticky;
+  left: 106px;
+  width: 240px;
+  min-width: 240px;
+  max-width: 240px;
+  box-sizing: border-box;
+  border-right: 1px solid var(--border);
+  box-shadow: 4px 0 8px rgba(0, 0, 0, 0.25);
+}
+
+.wbs-pane .wbs-table thead th:nth-child(1),
+.wbs-pane .wbs-table thead th:nth-child(2),
+.wbs-pane .wbs-table thead th:nth-child(3) {
+  z-index: 6;
+  background: var(--bg3);
+}
+
+.wbs-pane .wbs-table tbody td:nth-child(1),
+.wbs-pane .wbs-table tbody td:nth-child(2),
+.wbs-pane .wbs-table tbody td:nth-child(3) {
+  z-index: 2;
+  background: var(--card);
+}
+
+.wbs-pane .wbs-table tbody tr.wbs-row--summary td:nth-child(1),
+.wbs-pane .wbs-table tbody tr.wbs-row--summary td:nth-child(2),
+.wbs-pane .wbs-table tbody tr.wbs-row--summary td:nth-child(3) {
+  background: #23273d;
+}
+
+.wbs-pane .wbs-table tbody tr.wbs-row:hover td:nth-child(1),
+.wbs-pane .wbs-table tbody tr.wbs-row:hover td:nth-child(2),
+.wbs-pane .wbs-table tbody tr.wbs-row:hover td:nth-child(3) {
+  background: #252c46;
+}
+
+.wbs-pane .wbs-table tbody tr.wbs-row--selected td:nth-child(1),
+.wbs-pane .wbs-table tbody tr.wbs-row--selected td:nth-child(2),
+.wbs-pane .wbs-table tbody tr.wbs-row--selected td:nth-child(3) {
+  background: #293558 !important;
 }
 
 .wbs-pane .wbs-table tbody tr {
