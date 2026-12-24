@@ -66,6 +66,10 @@
     updateSummaryBar();
     if (window.ProjectGantt) window.ProjectGantt.render();
     if (window.ProjectMilestones) window.ProjectMilestones.render();
+    if (window.ProjectCost) {
+      window.ProjectCost.renderResources();
+      window.ProjectCost.renderCost();
+    }
   }
 
   function updateSummaryBar() {
@@ -643,6 +647,10 @@
       task.resource_type_id = el.value ? parseInt(el.value, 10) : null;
       setDirty(true);
       if (window.ProjectGantt) window.ProjectGantt.render();
+      if (window.ProjectCost) {
+        window.ProjectCost.renderResources();
+        window.ProjectCost.renderCost();
+      }
       return;
     }
 
@@ -650,6 +658,7 @@
       const u = Math.max(0, parseFloat(el.value) || 0);
       task.units = u;
       setDirty(true);
+      if (window.ProjectCost) window.ProjectCost.renderCost();
       return;
     }
 

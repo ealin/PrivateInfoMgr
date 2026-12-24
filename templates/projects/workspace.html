@@ -253,17 +253,113 @@
 
     <!-- Tab 4: Resource Types & Rates (P6) -->
     <section class="proj-tab-panel" id="panel-resources" hidden>
-      <div class="proj-phase-placeholder">
-        <h3 style="margin-bottom:8px;color:var(--text)">{{ t('projects.tab.resources') }}</h3>
-        <p>{{ t('projects.placeholder.p6_resources') }}</p>
+      <div class="proj-panel" style="max-width:1060px">
+        <div class="proj-panel-header">
+          <h2 class="proj-panel-title">{{ t('projects.res.title') }}</h2>
+          <span class="hint-text">{{ t('projects.field.currency') }}：<strong id="resCurrencyLabel" style="color:var(--text)">USD</strong></span>
+        </div>
+
+        <div class="res-add-row">
+          <div class="form-group">
+            <label>{{ t('projects.res.col_name') }} <span class="required">*</span></label>
+            <input type="text" id="resNewName" placeholder="{{ t('projects.res.name_ph') }}">
+          </div>
+          <div class="form-group">
+            <label>{{ t('projects.res.col_unit') }}</label>
+            <select id="resNewUnit" class="proj-select">
+              <option value="month">{{ t('projects.res.unit_month') }}</option>
+              <option value="day">{{ t('projects.res.unit_day') }}</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>{{ t('projects.res.col_rate') }} <span class="required">*</span></label>
+            <input type="number" id="resNewRate" min="0" step="any" placeholder="e.g. 8000">
+          </div>
+          <div class="form-group">
+            <label>{{ t('projects.res.col_note') }}</label>
+            <input type="text" id="resNewNote" placeholder="{{ t('projects.res.note_ph') }}">
+          </div>
+          <button type="button" class="btn btn--primary btn--sm" id="btnAddResourceType" style="height:35px">{{ t('projects.res.add') }}</button>
+        </div>
+
+        <div class="table-wrap">
+          <table class="records-table">
+            <thead>
+              <tr>
+                <th>{{ t('projects.res.col_name') }}</th>
+                <th style="width:130px">{{ t('projects.res.col_unit') }}</th>
+                <th style="width:150px;text-align:center">{{ t('projects.res.col_rate') }}</th>
+                <th>{{ t('projects.res.col_note') }}</th>
+                <th style="width:90px;text-align:center">{{ t('projects.res.col_used') }}</th>
+                <th style="width:76px;text-align:right">{{ t('projects.cal.actions') }}</th>
+              </tr>
+            </thead>
+            <tbody id="resourcesTbody">
+              <tr><td colspan="6" class="text-center text-muted" style="padding:28px">{{ t('projects.res.empty') }}</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
 
     <!-- Tab 5: Cost Estimation (P6) -->
     <section class="proj-tab-panel" id="panel-cost" hidden>
-      <div class="proj-phase-placeholder">
-        <h3 style="margin-bottom:8px;color:var(--text)">{{ t('projects.tab.cost') }}</h3>
-        <p>{{ t('projects.placeholder.p6_cost') }}</p>
+      <div style="max-width:1160px">
+        <div class="cost-kpi-grid" id="costKpiGrid"></div>
+
+        <div class="cost-toolbar">
+          <button type="button" class="btn btn--primary btn--sm" data-cost-view="by_l1">{{ t('projects.cost.view_by_l1') }}</button>
+          <button type="button" class="btn btn--ghost btn--sm" data-cost-view="by_resource">{{ t('projects.cost.view_by_role') }}</button>
+          <button type="button" class="btn btn--ghost btn--sm" data-cost-view="both">{{ t('projects.cost.view_both') }}</button>
+        </div>
+
+        <!-- View 1: Grouped by Level-1 WBS -->
+        <div class="ms-card" id="costSectionL1">
+          <div class="proj-panel-header">
+            <h2 class="proj-panel-title">{{ t('projects.cost.title_by_l1') }}</h2>
+          </div>
+          <div class="table-wrap">
+            <table class="records-table">
+              <thead>
+                <tr>
+                  <th>{{ t('projects.cost.col_l1') }}</th>
+                  <th>{{ t('projects.res.col_name') }}</th>
+                  <th style="text-align:right">{{ t('projects.cost.col_effort') }}</th>
+                  <th style="text-align:center">{{ t('projects.res.col_unit') }}</th>
+                  <th style="text-align:right">{{ t('projects.res.col_rate') }}</th>
+                  <th style="text-align:right">{{ t('projects.cost.col_cost') }}</th>
+                </tr>
+              </thead>
+              <tbody id="costByL1Tbody">
+                <tr><td colspan="6" class="text-center text-muted" style="padding:28px">{{ t('projects.cost.empty') }}</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- View 2: Aggregated by Resource Type -->
+        <div class="ms-card" id="costSectionRole" hidden>
+          <div class="proj-panel-header">
+            <h2 class="proj-panel-title">{{ t('projects.cost.title_by_role') }}</h2>
+          </div>
+          <div class="table-wrap">
+            <table class="records-table">
+              <thead>
+                <tr>
+                  <th>{{ t('projects.res.col_name') }}</th>
+                  <th style="text-align:right">{{ t('projects.cost.col_total_effort') }}</th>
+                  <th style="text-align:center">{{ t('projects.res.col_unit') }}</th>
+                  <th style="text-align:right">{{ t('projects.res.col_rate') }}</th>
+                  <th style="text-align:right">{{ t('projects.cost.col_cost') }}</th>
+                  <th style="width:160px;text-align:right">{{ t('projects.cost.col_share') }}</th>
+                </tr>
+              </thead>
+              <tbody id="costByRoleTbody">
+                <tr><td colspan="6" class="text-center text-muted" style="padding:28px">{{ t('projects.cost.empty') }}</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -292,6 +388,7 @@
 <script src="{{ url_for('static', filename='js/projects/scheduler.js') }}"></script>
 <script src="{{ url_for('static', filename='js/projects/gantt.js') }}"></script>
 <script src="{{ url_for('static', filename='js/projects/milestones.js') }}"></script>
+<script src="{{ url_for('static', filename='js/projects/resources_cost.js') }}"></script>
 <script src="{{ url_for('static', filename='js/projects/wbs.js') }}"></script>
 <script src="{{ url_for('static', filename='js/projects/workspace.js') }}"></script>
 {% endblock %}

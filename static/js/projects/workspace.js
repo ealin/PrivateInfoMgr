@@ -24,6 +24,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupExceptionsForm();
   setupUnsavedGuard();
   if (window.ProjectGantt) window.ProjectGantt.init();
+  if (window.ProjectCost) window.ProjectCost.init();
   if (window.ProjectWBS) window.ProjectWBS.init();
 
   loadProjectFromServer();
@@ -168,6 +169,10 @@ function renderAll() {
 
   renderExceptions();
   if (window.ProjectWBS) window.ProjectWBS.recomputeAndRender();
+  if (window.ProjectCost) {
+    window.ProjectCost.renderResources();
+    window.ProjectCost.renderCost();
+  }
 }
 
 // ── Project Info Form Bindings ────────────────────────────────────────────
@@ -196,6 +201,10 @@ function setupInfoForm() {
     if (!ProjectStore.data) return;
     ProjectStore.data.project.currency = currEl.value.trim() || 'USD';
     setDirty(true);
+    if (window.ProjectCost) {
+      window.ProjectCost.renderResources();
+      window.ProjectCost.renderCost();
+    }
   });
 
   dpmEl.addEventListener('input', () => {
@@ -204,6 +213,7 @@ function setupInfoForm() {
     if (!isNaN(v) && v > 0) {
       ProjectStore.data.project.days_per_month = v;
       setDirty(true);
+      if (window.ProjectCost) window.ProjectCost.renderCost();
     }
   });
 
