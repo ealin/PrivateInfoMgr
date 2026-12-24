@@ -212,16 +212,37 @@
       }
     }
 
+    const payload = buildExportPayload();
+
+    // For PDF preview: submit a real POST form into a newly opened tab so Chrome renders
+    // the PDF inline with its native viewer instead of downloading a blob URL.
+    if (kind === 'pdf_preview') {
+      const winName = 'proj_pdf_preview_' + Date.now();
+      window.open('', winName);
+      const form = document.createElement('form');
+      form.method = 'POST';
+      form.action = '/projects/api/export/pdf?preview=1';
+      form.target = winName;
+      form.style.display = 'none';
+      const input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = 'payload';
+      input.value = JSON.stringify(payload);
+      form.appendChild(input);
+      document.body.appendChild(form);
+      form.submit();
+      form.remove();
+      return;
+    }
+
     const endpointMap = {
       xlsx: '/projects/api/export/xlsx',
       pdf: '/projects/api/export/pdf',
-      pdf_preview: '/projects/api/export/pdf?preview=1',
       all: '/projects/api/export/all',
     };
     const url = endpointMap[kind];
     if (!url) return;
 
-    const payload = buildExportPayload();
     showToast(window.PT.exp_generating, false);
 
     try {
@@ -241,12 +262,6 @@
 
       const blob = await res.blob();
       const blobUrl = URL.createObjectURL(blob);
-
-      if (kind === 'pdf_preview') {
-        window.open(blobUrl, '_blank');
-        setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
-        return;
-      }
 
       // Extract filename from Content-Disposition or build fallback
       let filename = `${payload.project.name || 'project'}.${kind === 'all' ? 'zip' : kind}`;

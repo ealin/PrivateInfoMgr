@@ -3,9 +3,10 @@ from __future__ import annotations
 
 from datetime import datetime
 from io import BytesIO
+import json
 import re
 import zipfile
-from flask import Blueprint, jsonify, redirect, render_template, request, send_file, url_for
+from flask import Blueprint, Response, jsonify, redirect, render_template, request, send_file, url_for
 
 from blueprints.projects.exporter import build_excel_bytes, build_pdf_bytes
 
@@ -160,7 +161,12 @@ def api_export_xlsx():
 @projects_bp.route('/api/export/pdf', methods=['POST'])
 def api_export_pdf():
     """Generate paper-oriented PDF from computed project snapshot."""
-    payload = request.get_json()
+    payload = request.get_json(silent=True)
+    if payload is None and 'payload' in request.form:
+        try:
+            payload = json.loads(request.form['payload'])
+        except (TypeError, ValueError):
+            payload = None
     if not isinstance(payload, dict):
         return jsonify({'error': t('projects.api.invalid_data')}), 400
     try:
@@ -168,10 +174,16 @@ def api_export_pdf():
         proj_name = _safe_filename((payload.get('project') or {}).get('name', 'project'))
         stamp = datetime.now().strftime('%Y%m%d')
         preview = request.args.get('preview') == '1'
+        if preview:
+            return Response(
+                pdf_bytes,
+                mimetype='application/pdf',
+                headers={'Content-Disposition': 'inline'},
+            )
         return send_file(
             BytesIO(pdf_bytes),
             mimetype='application/pdf',
-            as_attachment=not preview,
+            as_attachment=True,
             download_name=f'{proj_name}_{stamp}.pdf',
         )
     except Exception as exc:
