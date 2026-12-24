@@ -361,3 +361,272 @@
   max-width: 680px;
   margin: 24px auto;
 }
+
+/* ── WBS Editor Toolbar & Table (P2/P3) ─────────────────────────────────── */
+.wbs-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 10px 14px;
+  margin-bottom: 14px;
+}
+
+.wbs-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.wbs-toolbar-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--border);
+  margin: 0 4px;
+}
+
+.wbs-toggle-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  color: var(--text2);
+  cursor: pointer;
+  user-select: none;
+  padding: 3px 6px;
+}
+
+.wbs-toggle-label input {
+  width: auto;
+  margin: 0;
+  cursor: pointer;
+}
+
+.wbs-summary-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--text2);
+  flex-wrap: wrap;
+}
+
+.wbs-summary-bar strong {
+  color: var(--text);
+}
+
+.wbs-sum-sep {
+  color: var(--border);
+}
+
+.wbs-table-wrap {
+  overflow-x: auto;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.wbs-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 1220px;
+}
+
+.wbs-table th {
+  background: var(--bg3);
+  padding: 9px 8px;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--text2);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.wbs-table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+  font-size: 13px;
+}
+
+.wbs-table tr:last-child td {
+  border-bottom: none;
+}
+
+.wbs-row:hover td {
+  background: rgba(91, 138, 245, 0.08);
+}
+
+.wbs-row--selected td {
+  background: rgba(91, 138, 245, 0.17) !important;
+}
+
+.wbs-row--summary td {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.wbs-row--critical .wbs-td-id {
+  border-left: 3px solid var(--danger);
+  color: #ff8585;
+  font-weight: 700;
+}
+
+/* Hierarchy font sizes (Spec §4.2) */
+.wbs-level-1 .wbs-name-input { font-size: 16px; font-weight: 700; color: #f0f4ff; }
+.wbs-level-2 .wbs-name-input { font-size: 14px; font-weight: 600; color: var(--text); }
+.wbs-level-3 .wbs-name-input { font-size: 13px; font-weight: 500; color: var(--text); }
+.wbs-level-4 .wbs-name-input { font-size: 12px; font-weight: 400; color: var(--text2); }
+
+.wbs-td-id { width: 42px; text-align: center; color: var(--text3); font-size: 12px; }
+.wbs-td-wbs { width: 64px; color: var(--text2); font-size: 12px; font-family: "SFMono-Regular", Consolas, monospace; white-space: nowrap; }
+.wbs-td-name { min-width: 240px; }
+.wbs-td-dur { width: 68px; text-align: center; }
+.wbs-td-date { width: 134px; }
+.wbs-td-pct { width: 68px; text-align: center; }
+.wbs-td-pred { width: 112px; }
+.wbs-td-res { width: 130px; }
+.wbs-td-rname { width: 105px; }
+.wbs-td-units { width: 64px; text-align: center; }
+.wbs-td-ms { width: 54px; text-align: center; }
+.wbs-td-num { width: 58px; text-align: center; font-size: 12.5px; color: var(--text2); }
+.wbs-td-note { width: 46px; text-align: center; }
+
+.wbs-float-zero {
+  color: #ff8585 !important;
+  font-weight: 700;
+}
+
+.wbs-name-cell {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.wbs-collapse-btn {
+  background: none;
+  border: none;
+  color: var(--text2);
+  cursor: pointer;
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.wbs-collapse-btn:hover {
+  background: var(--bg3);
+  color: var(--text);
+}
+
+.wbs-collapse-spacer {
+  display: inline-block;
+  width: 18px;
+  flex-shrink: 0;
+}
+
+.wbs-ms-diamond {
+  color: #f5b95b;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.wbs-overdue-icon {
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.wbs-pin-icon {
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.wbs-date-wrap {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.wbs-cell-input,
+.wbs-cell-select {
+  width: 100%;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  padding: 4px 6px;
+  color: var(--text);
+  font-size: 12.5px;
+  font-family: inherit;
+  outline: none;
+  transition: border-color .12s, background .12s;
+}
+
+.wbs-cell-input:hover,
+.wbs-cell-select:hover {
+  border-color: var(--border);
+  background: var(--bg);
+}
+
+.wbs-cell-input:focus,
+.wbs-cell-select:focus {
+  border-color: var(--accent);
+  background: var(--bg);
+}
+
+.wbs-num-input {
+  text-align: center;
+}
+
+.wbs-date-input {
+  font-size: 12px;
+  padding: 3px 4px;
+}
+
+.wbs-date-delayed {
+  color: #ff8585 !important;
+  border-color: rgba(224, 85, 85, 0.45) !important;
+}
+
+.wbs-readonly-val {
+  display: inline-block;
+  padding: 4px 6px;
+  font-size: 12.5px;
+  color: var(--text2);
+}
+
+.wbs-ms-check {
+  width: auto;
+  cursor: pointer;
+}
+
+.wbs-note-btn {
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  padding: 3px 6px;
+  cursor: pointer;
+  opacity: 0.4;
+  font-size: 13px;
+  transition: opacity .15s, border-color .15s;
+}
+
+.wbs-note-btn:hover,
+.wbs-note-btn--has {
+  opacity: 1;
+}
+
+.wbs-note-btn--has {
+  border-color: rgba(91, 138, 245, 0.5);
+  background: var(--accent-dim);
+}

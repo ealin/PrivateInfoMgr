@@ -56,7 +56,27 @@
     'exc_empty':          t('projects.cal.empty'),
     'exc_invalid_dates':  t('projects.cal.invalid_dates'),
     'name_required':      t('projects.api.name_required'),
-    'invalid_data':       t('projects.api.invalid_data')
+    'invalid_data':       t('projects.api.invalid_data'),
+    'wbs_empty':          t('projects.wbs.empty'),
+    'wbs_new_task_default': t('projects.wbs.new_task_default'),
+    'wbs_confirm_delete_subtree': t('projects.wbs.confirm_delete_subtree'),
+    'wbs_toggle_collapse': t('projects.wbs.toggle_collapse'),
+    'wbs_overdue_tip':    t('projects.wbs.overdue_tip'),
+    'wbs_manual_start_tip': t('projects.wbs.manual_start_tip'),
+    'wbs_note_title':     t('projects.wbs.note_title'),
+    'wbs_note_add':       t('projects.wbs.note_add'),
+    'wbs_summary_empty':  t('projects.wbs.summary_empty'),
+    'wbs_summary_finish': t('projects.wbs.summary_finish'),
+    'wbs_summary_duration': t('projects.wbs.summary_duration'),
+    'wbs_summary_progress': t('projects.wbs.summary_progress'),
+    'wbs_unit_days':      t('projects.wbs.unit_days'),
+    'wbs_err_finish_before_start': t('projects.wbs.err_finish_before_start'),
+    'wbs_err_pred_syntax': t('projects.wbs.err_pred_syntax'),
+    'wbs_err_pred_unknown': t('projects.wbs.err_pred_unknown'),
+    'wbs_err_self_link':  t('projects.wbs.err_self_link'),
+    'wbs_err_ancestor_link': t('projects.wbs.err_ancestor_link'),
+    'wbs_err_cycle':      t('projects.wbs.err_cycle'),
+    'wbs_err_indent_link': t('projects.wbs.err_indent_link')
   } %}
   <script>window.PT = {{ T_data | tojson }};</script>
   {% block scripts %}{% endblock %}

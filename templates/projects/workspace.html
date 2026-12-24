@@ -130,9 +130,57 @@
 
     <!-- Tab 2: WBS / Gantt (P2-P4) -->
     <section class="proj-tab-panel" id="panel-wbs" hidden>
-      <div class="proj-phase-placeholder">
-        <h3 style="margin-bottom:8px;color:var(--text)">{{ t('projects.tab.wbs') }}</h3>
-        <p>{{ t('projects.placeholder.p2_wbs') }}</p>
+      <div class="wbs-toolbar">
+        <div class="wbs-toolbar-group">
+          <button type="button" class="btn btn--primary btn--sm" id="btnWbsAdd">{{ t('projects.wbs.add') }}</button>
+          <button type="button" class="btn btn--danger btn--sm" id="btnWbsDelete">{{ t('projects.wbs.delete') }}</button>
+          <span class="wbs-toolbar-sep"></span>
+          <button type="button" class="btn btn--ghost btn--sm" id="btnWbsIndent" title="Tab">{{ t('projects.wbs.indent') }}</button>
+          <button type="button" class="btn btn--ghost btn--sm" id="btnWbsOutdent" title="Shift+Tab">{{ t('projects.wbs.outdent') }}</button>
+          <button type="button" class="btn btn--ghost btn--sm" id="btnWbsUp">{{ t('projects.wbs.move_up') }}</button>
+          <button type="button" class="btn btn--ghost btn--sm" id="btnWbsDown">{{ t('projects.wbs.move_down') }}</button>
+          <span class="wbs-toolbar-sep"></span>
+          <button type="button" class="btn btn--ghost btn--sm" id="btnWbsExpandAll">{{ t('projects.wbs.expand_all') }}</button>
+          <button type="button" class="btn btn--ghost btn--sm" id="btnWbsCollapseL1">{{ t('projects.wbs.collapse_l1') }}</button>
+          <button type="button" class="btn btn--ghost btn--sm" id="btnWbsCollapseL2">{{ t('projects.wbs.collapse_l2') }}</button>
+          <span class="wbs-toolbar-sep"></span>
+          <label class="wbs-toggle-label">
+            <input type="checkbox" id="chkShowCritical" checked>
+            {{ t('projects.wbs.show_critical') }}
+          </label>
+          <label class="wbs-toggle-label">
+            <input type="checkbox" id="chkShowFloat">
+            {{ t('projects.wbs.show_float') }}
+          </label>
+        </div>
+        <div class="wbs-summary-bar" id="wbsSummaryBar"></div>
+      </div>
+
+      <div class="wbs-table-wrap">
+        <table class="wbs-table">
+          <thead>
+            <tr>
+              <th style="text-align:center">{{ t('projects.wbs.col.id') }}</th>
+              <th>{{ t('projects.wbs.col.wbs') }}</th>
+              <th>{{ t('projects.wbs.col.name') }}</th>
+              <th style="text-align:center">{{ t('projects.wbs.col.duration') }}</th>
+              <th>{{ t('projects.wbs.col.start') }}</th>
+              <th>{{ t('projects.wbs.col.planned_finish') }}</th>
+              <th>{{ t('projects.wbs.col.actual_finish') }}</th>
+              <th style="text-align:center">{{ t('projects.wbs.col.percent') }}</th>
+              <th>{{ t('projects.wbs.col.predecessors') }}</th>
+              <th>{{ t('projects.wbs.col.resource_type') }}</th>
+              <th>{{ t('projects.wbs.col.resource_name') }}</th>
+              <th style="text-align:center">{{ t('projects.wbs.col.units') }}</th>
+              <th style="text-align:center">{{ t('projects.wbs.col.milestone') }}</th>
+              <th id="thWbsFloat" style="text-align:center;display:none">{{ t('projects.wbs.col.float') }}</th>
+              <th style="text-align:center">{{ t('projects.wbs.col.note') }}</th>
+            </tr>
+          </thead>
+          <tbody id="wbsTbody">
+            <tr><td colspan="14" class="text-center text-muted" style="padding:32px">{{ t('projects.wbs.empty') }}</td></tr>
+          </tbody>
+        </table>
       </div>
     </section>
 
@@ -162,8 +210,27 @@
 
   </main>
 </div>
+
+<!-- Modal: Edit Task Note -->
+<div id="modalWbsNote" class="modal" hidden>
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="wbsNoteModalTitle">{{ t('projects.wbs.note_title') }}</h3>
+      <button type="button" class="modal-close" id="btnWbsNoteClose">&times;</button>
+    </div>
+    <div class="form-group">
+      <textarea id="wbsNoteTextarea" rows="6" placeholder="{{ t('projects.wbs.note_ph') }}"></textarea>
+    </div>
+    <div class="form-actions">
+      <button type="button" class="btn btn--ghost" id="btnWbsNoteCancel">{{ t('common.cancel') }}</button>
+      <button type="button" class="btn btn--primary" id="btnWbsNoteSave">{{ t('common.save') }}</button>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/projects/scheduler.js') }}"></script>
+<script src="{{ url_for('static', filename='js/projects/wbs.js') }}"></script>
 <script src="{{ url_for('static', filename='js/projects/workspace.js') }}"></script>
 {% endblock %}

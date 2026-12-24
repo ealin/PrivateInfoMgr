@@ -23,6 +23,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupInfoForm();
   setupExceptionsForm();
   setupUnsavedGuard();
+  if (window.ProjectWBS) window.ProjectWBS.init();
 
   loadProjectFromServer();
 });
@@ -165,6 +166,7 @@ function renderAll() {
   });
 
   renderExceptions();
+  if (window.ProjectWBS) window.ProjectWBS.recomputeAndRender();
 }
 
 // ── Project Info Form Bindings ────────────────────────────────────────────
@@ -186,6 +188,7 @@ function setupInfoForm() {
     if (!ProjectStore.data) return;
     ProjectStore.data.project.start_date = startEl.value;
     setDirty(true);
+    if (window.ProjectWBS) window.ProjectWBS.recomputeAndRender();
   });
 
   currEl.addEventListener('input', () => {
@@ -224,6 +227,7 @@ function setupInfoForm() {
     }
 
     setDirty(true);
+    if (window.ProjectWBS) window.ProjectWBS.recomputeAndRender();
   });
 }
 
@@ -265,6 +269,7 @@ function setupExceptionsForm() {
     document.getElementById('excNote').value = '';
     renderExceptions();
     setDirty(true);
+    if (window.ProjectWBS) window.ProjectWBS.recomputeAndRender();
   });
 }
 
@@ -302,6 +307,7 @@ function removeException(index) {
   ProjectStore.data.calendar_exceptions.splice(index, 1);
   renderExceptions();
   setDirty(true);
+  if (window.ProjectWBS) window.ProjectWBS.recomputeAndRender();
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────
