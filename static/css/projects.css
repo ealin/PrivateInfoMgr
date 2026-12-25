@@ -867,6 +867,14 @@
   display: block;
 }
 
+.gantt-sticky-header {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--bg2);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+}
+
 .gantt-empty {
   padding: 48px 24px;
   text-align: center;

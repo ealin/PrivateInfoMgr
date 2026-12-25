@@ -239,7 +239,7 @@
       for (let d = minIdx; d <= maxIdx; d++) {
         if (!sched.cal.isWorkday(d)) {
           nonWorkRects.push(
-            `<rect x="${dayToX(d)}" y="${HEADER_H}" width="${pxPerDay}" height="${bodyHeight}" fill="rgba(255,255,255,0.032)"/>`
+            `<rect x="${dayToX(d)}" y="0" width="${pxPerDay}" height="${bodyHeight}" fill="rgba(255,255,255,0.032)"/>`
           );
         }
       }
@@ -276,7 +276,7 @@
             `<rect x="${x}" y="22" width="${pxPerDay}" height="24" fill="${isWknd ? '#1a1e2e' : '#1e2236'}" stroke="#2e3450" stroke-width="0.6"/>` +
             `<text x="${x + pxPerDay / 2}" y="38" text-anchor="middle" fill="${isWknd ? '#5a6278' : '#8893a8'}" font-size="10.5">${dt.getUTCDate()}</text>`
           );
-          gridLines.push(`<line x1="${x}" y1="${HEADER_H}" x2="${x}" y2="${totalHeight}" stroke="#252a42" stroke-width="0.6"/>`);
+          gridLines.push(`<line x1="${x}" y1="0" x2="${x}" y2="${bodyHeight}" stroke="#252a42" stroke-width="0.6"/>`);
         }
       } else {
         // Week ticks (every Monday)
@@ -289,7 +289,7 @@
               `<rect x="${x}" y="22" width="${w}" height="24" fill="#1e2236" stroke="#2e3450" stroke-width="0.8"/>` +
               (w >= 26 ? `<text x="${x + 4}" y="38" fill="#8893a8" font-size="10.5">${formatShortDate(d)}</text>` : '')
             );
-            gridLines.push(`<line x1="${x}" y1="${HEADER_H}" x2="${x}" y2="${totalHeight}" stroke="#2a304a" stroke-width="0.8"/>`);
+            gridLines.push(`<line x1="${x}" y1="0" x2="${x}" y2="${bodyHeight}" stroke="#2a304a" stroke-width="0.8"/>`);
           }
         }
       }
@@ -337,7 +337,7 @@
               `<rect x="${x}" y="22" width="${w}" height="24" fill="#1e2236" stroke="#2e3450" stroke-width="0.8"/>` +
               (w >= 22 ? `<text x="${x + w / 2}" y="38" text-anchor="middle" fill="#8893a8" font-size="10.5">${label}</text>` : '')
             );
-            gridLines.push(`<line x1="${x}" y1="${HEADER_H}" x2="${x}" y2="${totalHeight}" stroke="#2a304a" stroke-width="0.8"/>`);
+            gridLines.push(`<line x1="${x}" y1="0" x2="${x}" y2="${bodyHeight}" stroke="#2a304a" stroke-width="0.8"/>`);
           }
           curSeg = seg;
           segStart = d;
@@ -348,7 +348,7 @@
     // Horizontal row lines
     const rowBgLines = [];
     for (let i = 0; i < visibleRows.length; i++) {
-      const y = HEADER_H + i * ROW_H;
+      const y = i * ROW_H;
       const isSummary = visibleRows[i].res.isSummary;
       const isMs = !isSummary && !!visibleRows[i].task.is_milestone;
       const rowFill = isMs
@@ -380,8 +380,8 @@
 
       const x1 = dayToX(res.startIdx) - 3;
       const x2 = dayToX(res.effectiveFinishIdx + 1) + 3;
-      const y1 = HEADER_H + i * ROW_H + 4;
-      const y2 = HEADER_H + (lastRowIdx + 1) * ROW_H - 3;
+      const y1 = i * ROW_H + 4;
+      const y2 = (lastRowIdx + 1) * ROW_H - 3;
       const alpha = Math.min(0.18, 0.06 + (res.level - 1) * 0.045);
       const borderAlpha = Math.min(0.55, 0.28 + (res.level - 1) * 0.1);
       enclosureBoxes.push(
@@ -411,8 +411,8 @@
       const sStartX = sIsMs ? dayToX(sRes.startIdx) + pxPerDay / 2 - 7 : dayToX(sRes.startIdx);
       const sEndX = sIsMs ? dayToX(sRes.startIdx) + pxPerDay / 2 + 7 : dayToX(sRes.effectiveFinishIdx + 1);
 
-      const y1 = HEADER_H + pIdx * ROW_H + ROW_H / 2;
-      const y2 = HEADER_H + sIdx * ROW_H + ROW_H / 2;
+      const y1 = pIdx * ROW_H + ROW_H / 2;
+      const y2 = sIdx * ROW_H + ROW_H / 2;
 
       const xFrom = (type === 'SS' || type === 'SF') ? pStartX : pEndX;
       const xTo = (type === 'FF' || type === 'SF') ? sEndX : sStartX;
@@ -457,7 +457,7 @@
     const barEls = [];
     for (let i = 0; i < visibleRows.length; i++) {
       const { task, res } = visibleRows[i];
-      const yCenter = HEADER_H + i * ROW_H + ROW_H / 2;
+      const yCenter = i * ROW_H + ROW_H / 2;
       const isCrit = showCritical && res.isCritical;
       const isMs = !res.isSummary && !!task.is_milestone;
 
@@ -467,7 +467,7 @@
 
       if (res.isSummary) {
         // Classic MS Project bracketed summary bar
-        const topY = HEADER_H + i * ROW_H + 10;
+        const topY = i * ROW_H + 10;
         const barH = 9;
         const color = isCrit ? '#e05555' : '#94a8d8';
         const progW = Math.round(barW * (res.percentComplete / 100));
@@ -522,19 +522,27 @@
       }
     }
 
-    // ── 5. Today Vertical Line ──
+    // ── 5. Today Vertical Line (header badge + body dashed line) ──
     const todayIdx = ProjectScheduler.getTodayIdx();
-    let todayLineHtml = '';
+    let todayHeaderHtml = '';
+    let todayBodyHtml = '';
     if (todayIdx >= minIdx && todayIdx <= maxIdx) {
       const tx = dayToX(todayIdx) + pxPerDay / 2;
-      todayLineHtml =
-        `<line x1="${tx}" y1="${HEADER_H}" x2="${tx}" y2="${totalHeight}" stroke="#e05555" stroke-width="1.4" stroke-dasharray="4,3"/>` +
+      todayHeaderHtml =
         `<rect x="${tx - 18}" y="2" width="36" height="16" rx="3" fill="#e05555"/>` +
         `<text x="${tx}" y="13" text-anchor="middle" fill="#fff" font-size="9.5" font-weight="700">TODAY</text>`;
+      todayBodyHtml =
+        `<line x1="${tx}" y1="0" x2="${tx}" y2="${bodyHeight}" stroke="#e05555" stroke-width="1.4" stroke-dasharray="4,3"/>`;
     }
 
     container.innerHTML = `
-      <svg width="${chartWidth}" height="${totalHeight}" xmlns="http://www.w3.org/2000/svg" class="gantt-svg">
+      <div class="gantt-sticky-header" style="width:${chartWidth}px">
+        <svg width="${chartWidth}" height="${HEADER_H}" xmlns="http://www.w3.org/2000/svg" class="gantt-svg">
+          <g class="gantt-header">${topCells.join('')}${botCells.join('')}</g>
+          <g class="gantt-today-hdr">${todayHeaderHtml}</g>
+        </svg>
+      </div>
+      <svg width="${chartWidth}" height="${bodyHeight}" xmlns="http://www.w3.org/2000/svg" class="gantt-svg">
         <defs>
           <marker id="ganttArrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
             <path d="M0,1 L7,4 L0,7 z" fill="#7b89a8"/>
@@ -554,8 +562,7 @@
         <g class="gantt-enclosures">${enclosureBoxes.join('')}</g>
         <g class="gantt-arrows">${arrowEls.join('')}</g>
         <g class="gantt-bars">${barEls.join('')}</g>
-        <g class="gantt-header">${topCells.join('')}${botCells.join('')}</g>
-        <g class="gantt-today">${todayLineHtml}</g>
+        <g class="gantt-today">${todayBodyHtml}</g>
       </svg>
     `;
   }
