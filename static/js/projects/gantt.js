@@ -21,6 +21,17 @@
     scrollSyncing: false,
   };
 
+  function persistScaleToStore() {
+    if (ProjectStore.data && ProjectStore.data.project) {
+      if (!ProjectStore.data.project.export_settings) {
+        ProjectStore.data.project.export_settings = {};
+      }
+      ProjectStore.data.project.export_settings.gantt_view_scale = Gantt.scale;
+      ProjectStore.data.project.export_settings.gantt_px_per_day = Gantt.pxPerDay;
+      setDirty(true);
+    }
+  }
+
   function initGantt() {
     const scaleBtns = document.querySelectorAll('[data-gantt-scale]');
     scaleBtns.forEach((btn) => {
@@ -30,6 +41,7 @@
         Gantt.pxPerDay = SCALE_PRESETS[sc] || 20;
         const slider = document.getElementById('ganttZoomSlider');
         if (slider) slider.value = Gantt.pxPerDay;
+        persistScaleToStore();
         updateScaleButtons();
         renderGantt();
       });
@@ -46,6 +58,7 @@
           else if (px >= 10) Gantt.scale = 'week';
           else if (px >= 4.5) Gantt.scale = 'month';
           else Gantt.scale = 'quarter';
+          persistScaleToStore();
           updateScaleButtons();
           renderGantt();
         }
@@ -568,10 +581,21 @@
   }
 
   function syncFromStore() {
-    const saved = ProjectStore.data?.project?.export_settings?.gantt_left_label || 'none';
-    Gantt.leftLabelMode = ['none', 'resource', 'finish_date'].includes(saved) ? saved : 'none';
+    const cfg = ProjectStore.data?.project?.export_settings || {};
+    const savedLabel = cfg.gantt_left_label || 'none';
+    Gantt.leftLabelMode = ['none', 'resource', 'finish_date'].includes(savedLabel) ? savedLabel : 'none';
     const sel = document.getElementById('ganttLeftLabelSelect');
     if (sel) sel.value = Gantt.leftLabelMode;
+
+    const savedScale = cfg.gantt_view_scale || 'day';
+    Gantt.scale = ['day', 'week', 'month', 'quarter'].includes(savedScale) ? savedScale : 'day';
+    const savedPx = parseFloat(cfg.gantt_px_per_day);
+    Gantt.pxPerDay = (!isNaN(savedPx) && savedPx >= 2 && savedPx <= 44)
+      ? savedPx
+      : (SCALE_PRESETS[Gantt.scale] || 26);
+    const slider = document.getElementById('ganttZoomSlider');
+    if (slider) slider.value = Gantt.pxPerDay;
+    updateScaleButtons();
   }
 
   window.ProjectGantt = {
