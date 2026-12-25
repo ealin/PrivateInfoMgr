@@ -599,11 +599,45 @@
         nameInput.addEventListener('focus', stopMarquee);
       }
 
-      // Field change handlers
+      // Field change handlers & Enter-to-next-row-name navigation
       tr.querySelectorAll('[data-field]').forEach((el) => {
         const field = el.dataset.field;
         const evt = (field === 'name' || field === 'resource_name') ? 'input' : 'change';
         el.addEventListener(evt, () => handleFieldEdit(taskId, field, el));
+
+        if (el.tagName === 'INPUT' && el.type !== 'checkbox') {
+          el.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+            e.preventDefault();
+
+            const nextTr = tr.nextElementSibling;
+            const nextTaskId = nextTr && nextTr.dataset.taskId
+              ? parseInt(nextTr.dataset.taskId, 10)
+              : null;
+
+            // Commit pending change if this field saves on 'change'
+            if (evt === 'change') {
+              el.blur();
+            }
+
+            if (nextTaskId !== null) {
+              WBS.selectedTaskId = nextTaskId;
+              const liveTbody = document.getElementById('wbsTbody');
+              if (liveTbody) {
+                liveTbody.querySelectorAll('tr.wbs-row--selected').forEach((row) => row.classList.remove('wbs-row--selected'));
+                const targetTr = liveTbody.querySelector(`tr[data-task-id="${nextTaskId}"]`);
+                if (targetTr) {
+                  targetTr.classList.add('wbs-row--selected');
+                  const targetName = targetTr.querySelector('.wbs-name-input');
+                  if (targetName) {
+                    targetName.focus();
+                    targetName.select();
+                  }
+                }
+              }
+            }
+          });
+        }
       });
     });
   }
