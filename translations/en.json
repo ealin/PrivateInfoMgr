@@ -532,6 +532,7 @@
   "projects.exp.apply": "Apply Settings",
   "projects.exp.settings_applied": "Export settings applied (click Save to persist).",
   "projects.exp.unsaved_prompt": "You have unsaved changes. Save before exporting?\n(OK = Save then export; Cancel = Export current unsaved view)",
+  "projects.exp.include_cost_prompt": "Include cost information in the PDF report?\n(OK = Include total cost & cost summary pages; Cancel = Exclude all cost info)",
   "projects.exp.generating": "Generating export file...",
   "projects.exp.done": "Export complete!",
   "projects.exp.failed": "Export failed."

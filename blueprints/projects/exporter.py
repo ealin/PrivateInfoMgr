@@ -715,9 +715,10 @@ def build_pdf_bytes(payload: dict[str, Any]) -> bytes:
     bot_y = 42
     usable_w = page_w - margin * 2
 
-    # Expand mode & WBS phase ('design' hides actual_finish & percent_complete)
+    # Expand mode, WBS phase & cost visibility
     expand_mode = cfg.get('expand_mode', 'all')
     is_tracking = str(cfg.get('wbs_phase', 'design')).lower() == 'tracking'
+    include_cost = bool(payload.get('include_cost', True))
     tasks = [t for t in all_tasks if t.get('visible', True)] if expand_mode == 'current' else list(all_tasks)
 
     today_str = datetime.now().strftime('%Y-%m-%d')
@@ -846,9 +847,10 @@ def build_pdf_bytes(payload: dict[str, Any]) -> bytes:
             (L['finish_date'], _fmt_date(summary.get('projectFinishStr', ''), lang)),
             (f"{L['ms_workdays']} / {L['ms_caldays']}", dur_display),
             (L['progress'], f"{summary.get('overallPercent', 0)}%"),
-            (L['total_cost'], f"{currency} {_fmt_num(cost.get('totalCost', 0))}"),
-            (L['task_stats'], f"{leaf_cnt} / {ms_cnt} / {crit_cnt}"),
         ]
+        if include_cost:
+            kpis.append((L['total_cost'], f"{currency} {_fmt_num(cost.get('totalCost', 0))}"))
+        kpis.append((L['task_stats'], f"{leaf_cnt} / {ms_cnt} / {crit_cnt}"))
         card_w = (usable_w - 20) / 3
         card_h = 48
         for idx, (lbl, val) in enumerate(kpis):
@@ -1026,7 +1028,7 @@ def build_pdf_bytes(payload: dict[str, Any]) -> bytes:
         draw_simple_table(L['sec_crit'], L['sec_crit'], [L['col_wbs'], L['col_name'], L['col_dur'], L['col_start'], L['col_finish'], L['col_float'], L['col_assignee']], col_w, crit_rows)
 
     # ── Chapter 6: Cost by Level 1 ──
-    if sections.get('cost_by_l1', True):
+    if include_cost and sections.get('cost_by_l1', True):
         col_w = [usable_w * r for r in [0.28, 0.22, 0.11, 0.10, 0.14, 0.15]]
         c1_rows = []
         for grp in cost.get('byL1') or []:
@@ -1061,7 +1063,7 @@ def build_pdf_bytes(payload: dict[str, Any]) -> bytes:
         draw_simple_table(L['sec_cost_l1'], L['sec_cost_l1'], [L['col_l1'], L['col_role'], L['col_effort'], L['col_unit'], L['col_rate'], L['col_cost']], col_w, c1_rows)
 
     # ── Chapter 7: Cost by Resource Type ──
-    if sections.get('cost_by_resource', True):
+    if include_cost and sections.get('cost_by_resource', True):
         col_w = [usable_w * r for r in [0.26, 0.14, 0.12, 0.16, 0.18, 0.14]]
         c2_rows = []
         for it in cost.get('byResource') or []:

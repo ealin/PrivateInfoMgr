@@ -214,6 +214,11 @@
 
     const payload = buildExportPayload();
 
+    // Ask whether to include cost information when exporting/previewing PDF
+    if (kind === 'pdf' || kind === 'pdf_preview' || kind === 'all') {
+      payload.include_cost = confirm(window.PT.exp_include_cost_prompt);
+    }
+
     // For PDF preview: submit a real POST form into a newly opened tab so Chrome renders
     // the PDF inline with its native viewer instead of downloading a blob URL.
     if (kind === 'pdf_preview') {
