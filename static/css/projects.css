@@ -448,14 +448,21 @@
   letter-spacing: .04em;
   color: var(--text2);
   border-bottom: 1px solid var(--border);
+  border-right: 1px solid rgba(255, 255, 255, 0.09);
   white-space: nowrap;
 }
 
 .wbs-table td {
   padding: 4px 6px;
   border-bottom: 1px solid var(--border);
+  border-right: 1px solid rgba(255, 255, 255, 0.07);
   vertical-align: middle;
   font-size: 13px;
+}
+
+.wbs-table th:last-child,
+.wbs-table td:last-child {
+  border-right: none;
 }
 
 .wbs-table tr:last-child td {
