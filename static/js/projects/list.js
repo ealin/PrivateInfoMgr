@@ -8,9 +8,29 @@ document.addEventListener('DOMContentLoaded', () => {
     btnNew.addEventListener('click', openCreateModal);
   }
 
+  const btnCopy = document.getElementById('btnCopyProject');
+  if (btnCopy) {
+    btnCopy.addEventListener('click', () => openCopyModal(null));
+  }
+
   const form = document.getElementById('formCreateProject');
   if (form) {
     form.addEventListener('submit', handleCreateProject);
+  }
+
+  const copyForm = document.getElementById('formCopyProject');
+  if (copyForm) {
+    copyForm.addEventListener('submit', handleCopyProjectSubmit);
+  }
+
+  const copySourceSel = document.getElementById('copySourceProject');
+  if (copySourceSel) {
+    copySourceSel.addEventListener('change', () => {
+      const selProj = cachedProjects.find((p) => String(p.id) === copySourceSel.value);
+      if (selProj) {
+        document.getElementById('copyNewName').value = `${selProj.name} (Copy)`;
+      }
+    });
   }
 
   // Auto-update days_per_month when weekday checkboxes change in create modal
@@ -70,6 +90,10 @@ async function loadProjects() {
 
 function renderProjects(list) {
   const grid = document.getElementById('projectsGrid');
+  const btnCopy = document.getElementById('btnCopyProject');
+  if (btnCopy) {
+    btnCopy.disabled = !list || list.length === 0;
+  }
   if (!list || list.length === 0) {
     grid.innerHTML = `<div class="proj-empty" style="grid-column:1/-1">${escapeHtml(window.PT.empty_list)}</div>`;
     return;
@@ -87,7 +111,7 @@ function renderProjects(list) {
         </div>
         <div class="proj-card-actions">
           <a href="/projects/${p.id}" class="btn btn--primary btn--sm" style="text-decoration:none;flex:1">${escapeHtml(window.PT.open)}</a>
-          <button type="button" class="btn btn--ghost btn--sm" onclick="copyProject(${p.id}, '${escapeHtml(p.name).replace(/'/g, "\\'")}')">${escapeHtml(window.PT.copy)}</button>
+          <button type="button" class="btn btn--ghost btn--sm" onclick="openCopyModal(${p.id})">${escapeHtml(window.PT.copy)}</button>
           <button type="button" class="btn btn--danger btn--sm" onclick="deleteProject(${p.id}, '${escapeHtml(p.name).replace(/'/g, "\\'")}')">${escapeHtml(window.PT.delete)}</button>
         </div>
       </div>
@@ -156,18 +180,54 @@ async function handleCreateProject(e) {
   }
 }
 
-async function copyProject(id, name) {
-  const defaultName = `${name} (Copy)`;
-  const newName = prompt(window.PT.copy_prompt, defaultName);
-  if (newName === null) return;
+function openCopyModal(preselectId) {
+  if (!cachedProjects || cachedProjects.length === 0) return;
+  const sel = document.getElementById('copySourceProject');
+  sel.innerHTML = '';
+  cachedProjects.forEach((p) => {
+    const opt = document.createElement('option');
+    opt.value = p.id;
+    opt.textContent = p.name;
+    sel.appendChild(opt);
+  });
+
+  if (preselectId !== null && preselectId !== undefined) {
+    sel.value = String(preselectId);
+  }
+  const chosen = cachedProjects.find((p) => String(p.id) === sel.value) || cachedProjects[0];
+  const nameInput = document.getElementById('copyNewName');
+  nameInput.value = chosen ? `${chosen.name} (Copy)` : '';
+  document.getElementById('copyClearProgress').checked = false;
+
+  document.getElementById('modalCopyProject').removeAttribute('hidden');
+  nameInput.focus();
+  nameInput.select();
+}
+
+function closeCopyModal() {
+  document.getElementById('modalCopyProject').setAttribute('hidden', '');
+}
+
+async function handleCopyProjectSubmit(e) {
+  e.preventDefault();
+  const sourceId = document.getElementById('copySourceProject').value;
+  const newName = document.getElementById('copyNewName').value.trim();
+  const clearProgress = document.getElementById('copyClearProgress').checked;
+
+  if (!sourceId || !newName) {
+    alert(window.PT.name_required);
+    return;
+  }
+
   try {
-    const res = await fetch(`/projects/api/${id}/copy`, {
+    const res = await fetch(`/projects/api/${sourceId}/copy`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: newName.trim() || defaultName }),
+      body: JSON.stringify({ name: newName, clear_progress: clearProgress }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || window.PT.save_failed);
+    closeCopyModal();
     loadProjects();
   } catch (err) {
     alert(err.message);

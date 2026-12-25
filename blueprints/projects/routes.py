@@ -89,10 +89,11 @@ def api_create_project():
 
 @projects_bp.route('/api/<int:project_id>/copy', methods=['POST'])
 def api_copy_project(project_id: int):
-    """Deep-copy an existing project."""
+    """Deep-copy an existing project, optionally clearing actual_finish & percent_complete."""
     data = request.get_json(silent=True) or {}
     new_name = data.get('name')
-    new_id = copy_project(project_id, new_name=new_name)
+    clear_progress = bool(data.get('clear_progress', False))
+    new_id = copy_project(project_id, new_name=new_name, clear_progress=clear_progress)
     if new_id is None:
         return jsonify({'error': t('projects.api.not_found')}), 404
     return jsonify({'id': new_id}), 201

@@ -204,8 +204,13 @@ def create_project(
         conn.close()
 
 
-def copy_project(project_id: int, new_name: str | None = None) -> int | None:
-    """Deep-copy an entire project (calendar, resource_types, tasks, links) in one transaction."""
+def copy_project(
+    project_id: int,
+    new_name: str | None = None,
+    clear_progress: bool = False,
+) -> int | None:
+    """Deep-copy an entire project (calendar, resource_types, tasks, links) in one transaction.
+    When clear_progress is True, resets actual_finish='' and percent_complete=0 on all copied tasks."""
     init_projects_db()
     conn = _connect()
     try:
@@ -267,6 +272,8 @@ def copy_project(project_id: int, new_name: str | None = None) -> int | None:
         ).fetchall()
         for t in tasks:
             mapped_res = res_map.get(t['resource_type_id']) if t['resource_type_id'] is not None else None
+            actual_finish = '' if clear_progress else t['actual_finish']
+            percent_complete = 0.0 if clear_progress else t['percent_complete']
             tcur = conn.execute(
                 '''INSERT INTO tasks
                    (project_id, parent_id, sort_order, name, duration, manual_start, actual_finish,
@@ -278,8 +285,8 @@ def copy_project(project_id: int, new_name: str | None = None) -> int | None:
                     t['name'],
                     t['duration'],
                     t['manual_start'],
-                    t['actual_finish'],
-                    t['percent_complete'],
+                    actual_finish,
+                    percent_complete,
                     mapped_res,
                     t['resource_name'],
                     t['units'],

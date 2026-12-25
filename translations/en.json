@@ -298,6 +298,7 @@
   "projects.brand": "Personal Projects",
   "projects.list.page_title": "Personal Projects — Project List",
   "projects.list.new": "+ New Project",
+  "projects.list.copy_btn": "Copy Project",
   "projects.list.open": "Open",
   "projects.list.copy": "Copy",
   "projects.list.delete": "Delete",
@@ -306,6 +307,13 @@
   "projects.list.updated_at": "Updated",
   "projects.list.confirm_delete": "Are you sure you want to delete project \"{name}\"? This cannot be undone.",
   "projects.list.copy_prompt": "Enter name for the copied project:",
+
+  "projects.copy.title": "Copy Project",
+  "projects.copy.source_label": "Source Project",
+  "projects.copy.new_name_label": "New Project Name",
+  "projects.copy.clear_progress_label": "Clear \"Actual Finish\" and \"% Done\" for all tasks",
+  "projects.copy.clear_progress_hint": "Keeps the full WBS, durations, dependencies, calendar, and rates while resetting progress to 0%.",
+  "projects.copy.submit": "Create Copy",
 
   "projects.create.title": "Create New Project",
   "projects.create.submit": "Create & Open",
