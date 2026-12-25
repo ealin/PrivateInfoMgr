@@ -174,15 +174,37 @@
     const rowIndexMap = new Map();
     visibleRows.forEach((item, idx) => rowIndexMap.set(item.task.id, idx));
 
-    // Timeline date bounds with comfortable padding
-    const padBefore = Gantt.pxPerDay >= 14 ? 3 : 7;
-    const padAfter = Gantt.pxPerDay >= 14 ? 10 : 21;
-    const minIdx = Math.min(sched.projectStartIdx, ...visibleRows.map((v) => v.res.startIdx)) - padBefore;
-    const maxIdx = Math.max(sched.projectFinishIdx, ...visibleRows.map((v) => v.res.effectiveFinishIdx)) + padAfter;
-    const totalDays = Math.max(14, maxIdx - minIdx + 1);
-
+    // Timeline date bounds with dynamic right padding so right-side labels are never clipped
     const pxPerDay = Gantt.pxPerDay;
     const extraLeftPx = Gantt.leftLabelMode !== 'none' ? 96 : 0;
+
+    const estimateTextPx = (str) => {
+      let w = 0;
+      for (const ch of String(str || '')) {
+        w += ch.charCodeAt(0) > 255 ? 12.5 : 7.4;
+      }
+      return w;
+    };
+
+    const padBefore = pxPerDay >= 14 ? 3 : 7;
+    const minIdx = Math.min(sched.projectStartIdx, ...visibleRows.map((v) => v.res.startIdx)) - padBefore;
+
+    let maxNeededDay = Math.max(sched.projectFinishIdx, ...visibleRows.map((v) => v.res.effectiveFinishIdx)) + (pxPerDay >= 14 ? 10 : 21);
+    for (const { task, res } of visibleRows) {
+      const isMs = !res.isSummary && !!task.is_milestone;
+      const rightLabel = res.isSummary
+        ? `${task.name} (${res.percentComplete}%)`
+        : (isMs ? `${task.name} (${res.startStr})` : `${task.name}${res.isOverdue ? ' ⚠️' : ''}`);
+      const labelPx = estimateTextPx(rightLabel) + 56;
+      const labelDays = Math.ceil(labelPx / pxPerDay);
+      const anchorDay = isMs ? res.startIdx + 1 : res.effectiveFinishIdx + 1;
+      if (anchorDay + labelDays > maxNeededDay) {
+        maxNeededDay = anchorDay + labelDays;
+      }
+    }
+
+    const maxIdx = maxNeededDay;
+    const totalDays = Math.max(14, maxIdx - minIdx + 1);
     const chartWidth = Math.max(600, extraLeftPx + Math.ceil(totalDays * pxPerDay));
     const bodyHeight = visibleRows.length * ROW_H;
     const totalHeight = HEADER_H + bodyHeight;
