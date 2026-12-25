@@ -394,8 +394,20 @@
       const dirTo = (type === 'FF' || type === 'SF') ? 1 : -1;
 
       const isCritLink = showCritical && pRes.isCritical && sRes.isCritical;
-      const stroke = isCritLink ? '#e05555' : '#7b89a8';
-      const marker = isCritLink ? 'url(#ganttArrowCrit)' : 'url(#ganttArrow)';
+      const isLongSpan = Math.abs(sIdx - pIdx) > 5;
+
+      let stroke, marker, dashAttr, opacity;
+      if (isLongSpan) {
+        stroke = isCritLink ? '#f59e0b' : '#38bdf8';
+        marker = isCritLink ? 'url(#ganttArrowLongCrit)' : 'url(#ganttArrowLong)';
+        dashAttr = ' stroke-dasharray="5,4"';
+        opacity = isCritLink ? '0.85' : '0.8';
+      } else {
+        stroke = isCritLink ? '#e05555' : '#7b89a8';
+        marker = isCritLink ? 'url(#ganttArrowCrit)' : 'url(#ganttArrow)';
+        dashAttr = '';
+        opacity = '0.88';
+      }
 
       const stub = 10;
       let pts;
@@ -411,7 +423,7 @@
       }
 
       arrowEls.push(
-        `<polyline points="${pts}" fill="none" stroke="${stroke}" stroke-width="${isCritLink ? 1.5 : 1.15}" marker-end="${marker}" opacity="0.88"/>`
+        `<polyline points="${pts}" fill="none" stroke="${stroke}" stroke-width="${isCritLink ? 1.5 : 1.15}"${dashAttr} marker-end="${marker}" opacity="${opacity}"/>`
       );
     }
 
@@ -503,6 +515,12 @@
           </marker>
           <marker id="ganttArrowCrit" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
             <path d="M0,1 L7,4 L0,7 z" fill="#e05555"/>
+          </marker>
+          <marker id="ganttArrowLong" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0,1 L7,4 L0,7 z" fill="#38bdf8"/>
+          </marker>
+          <marker id="ganttArrowLongCrit" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0,1 L7,4 L0,7 z" fill="#f59e0b"/>
           </marker>
         </defs>
         <g class="gantt-nonwork">${nonWorkRects.join('')}</g>
