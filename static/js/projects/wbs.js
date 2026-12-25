@@ -58,6 +58,7 @@
     }
 
     // Keyboard shortcuts when WBS tab is active and no modal is open
+    // Note: On macOS, external keyboards often map the Insert key to e.key === 'Help' / e.code === 'Insert'
     document.addEventListener('keydown', (e) => {
       const panelWbs = document.getElementById('panel-wbs');
       if (!panelWbs || panelWbs.hidden) return;
@@ -65,8 +66,15 @@
       const expModal = document.getElementById('modalExportSettings');
       if ((noteModal && !noteModal.hidden) || (expModal && !expModal.hidden)) return;
 
-      if (e.key === 'Insert') {
+      const isInsertKey =
+        e.key === 'Insert' ||
+        e.code === 'Insert' ||
+        e.key === 'Help' ||
+        e.keyCode === 45;
+
+      if (isInsertKey) {
         e.preventDefault();
+        e.stopPropagation();
         addTask();
         return;
       }
@@ -78,7 +86,7 @@
           deleteTaskById(WBS.selectedTaskId);
         }
       }
-    });
+    }, true);
   }
 
   // ── Core Schedule Recompute + Render ────────────────────────────────────
