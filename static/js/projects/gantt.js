@@ -328,8 +328,12 @@
     for (let i = 0; i < visibleRows.length; i++) {
       const y = HEADER_H + i * ROW_H;
       const isSummary = visibleRows[i].res.isSummary;
+      const isMs = !isSummary && !!visibleRows[i].task.is_milestone;
+      const rowFill = isMs
+        ? 'rgba(245,185,91,0.09)'
+        : (isSummary ? 'rgba(255,255,255,0.02)' : 'transparent');
       rowBgLines.push(
-        `<rect x="0" y="${y}" width="${chartWidth}" height="${ROW_H}" fill="${isSummary ? 'rgba(255,255,255,0.02)' : 'transparent'}" data-gantt-row="${visibleRows[i].task.id}"/>` +
+        `<rect x="0" y="${y}" width="${chartWidth}" height="${ROW_H}" fill="${rowFill}" data-gantt-row="${visibleRows[i].task.id}"/>` +
         `<line x1="0" y1="${y + ROW_H}" x2="${chartWidth}" y2="${y + ROW_H}" stroke="#252a42" stroke-width="0.8"/>`
       );
     }

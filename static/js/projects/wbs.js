@@ -414,6 +414,7 @@
       const rowClasses = ['wbs-row', levelClass];
       if (isSel) rowClasses.push('wbs-row--selected');
       if (isSummary) rowClasses.push('wbs-row--summary');
+      if (isMs) rowClasses.push('wbs-row--milestone');
       if (isCrit && !isSummary) rowClasses.push('wbs-row--critical');
 
       // Toggle button for summary, spacer for leaf

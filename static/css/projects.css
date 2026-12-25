@@ -474,6 +474,20 @@
   background: rgba(255, 255, 255, 0.025);
 }
 
+.wbs-row--milestone td {
+  background: rgba(245, 185, 91, 0.11);
+}
+
+.wbs-row--milestone .wbs-name-input,
+.wbs-row--milestone .wbs-name-marquee-text {
+  color: #f5c97b !important;
+  font-weight: 600;
+}
+
+.wbs-row--milestone:hover td {
+  background: rgba(245, 185, 91, 0.17);
+}
+
 .wbs-row--critical .wbs-td-id {
   border-left: 3px solid var(--danger);
   color: #ff8585;
@@ -783,6 +797,18 @@
 .wbs-pane .wbs-table tbody tr.wbs-row--summary td:nth-child(2),
 .wbs-pane .wbs-table tbody tr.wbs-row--summary td:nth-child(3) {
   background: #23273d;
+}
+
+.wbs-pane .wbs-table tbody tr.wbs-row--milestone td:nth-child(1),
+.wbs-pane .wbs-table tbody tr.wbs-row--milestone td:nth-child(2),
+.wbs-pane .wbs-table tbody tr.wbs-row--milestone td:nth-child(3) {
+  background: #2f2c33;
+}
+
+.wbs-pane .wbs-table tbody tr.wbs-row--milestone:hover td:nth-child(1),
+.wbs-pane .wbs-table tbody tr.wbs-row--milestone:hover td:nth-child(2),
+.wbs-pane .wbs-table tbody tr.wbs-row--milestone:hover td:nth-child(3) {
+  background: #3a3438;
 }
 
 .wbs-pane .wbs-table tbody tr.wbs-row:hover td:nth-child(1),
