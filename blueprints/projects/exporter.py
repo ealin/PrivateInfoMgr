@@ -157,6 +157,12 @@ def _labels(lang: str) -> dict[str, str]:
             'sec_wbs': 'WBS Work Plan',
             'sec_gantt': 'Gantt Chart',
             'sec_ms': 'Milestone Report',
+            'sec_ms_chart': 'Project Milestone Timeline',
+            'ms_period': 'Project Period',
+            'ms_workdays': 'Total Workdays',
+            'ms_caldays': 'Total Calendar Days',
+            'unit_workdays': 'workdays',
+            'unit_caldays': 'days',
             'sec_crit': 'Critical Path Report',
             'sec_cost_l1': 'Cost Summary (By Level-1 WBS)',
             'sec_cost_role': 'Cost Summary (By Resource Type)',
@@ -230,6 +236,12 @@ def _labels(lang: str) -> dict[str, str]:
         'sec_wbs': 'WBS 工作計畫表',
         'sec_gantt': '專案甘特圖',
         'sec_ms': '里程碑報表',
+        'sec_ms_chart': '專案里程碑時間軸',
+        'ms_period': '專案起迄時間',
+        'ms_workdays': '總工作天數',
+        'ms_caldays': '總日曆天數',
+        'unit_workdays': '工作天',
+        'unit_caldays': '日曆天',
         'sec_crit': '要徑工作報表',
         'sec_cost_l1': '費用評估表（依第一層工作）',
         'sec_cost_role': '費用評估表（依職能彙總）',
@@ -627,6 +639,8 @@ class _NumberedCanvas(rl_canvas.Canvas):
         self._startPage()
 
     def save(self):
+        if len(self._saved_page_states) < len(self._page_meta_list):
+            self._saved_page_states.append(dict(self.__dict__))
         total = len(self._saved_page_states)
         L = _labels(self._lang)
         for idx, state in enumerate(self._saved_page_states):
@@ -701,8 +715,9 @@ def build_pdf_bytes(payload: dict[str, Any]) -> bytes:
     bot_y = 42
     usable_w = page_w - margin * 2
 
-    # Expand mode
+    # Expand mode & WBS phase ('design' hides actual_finish & percent_complete)
     expand_mode = cfg.get('expand_mode', 'all')
+    is_tracking = str(cfg.get('wbs_phase', 'design')).lower() == 'tracking'
     tasks = [t for t in all_tasks if t.get('visible', True)] if expand_mode == 'current' else list(all_tasks)
 
     today_str = datetime.now().strftime('%Y-%m-%d')
@@ -883,13 +898,25 @@ def build_pdf_bytes(payload: dict[str, Any]) -> bytes:
 
     # ── Chapter 2: WBS Work Plan Table ──
     if sections.get('wbs', True):
-        ratios = [0.04, 0.06, 0.25, 0.05, 0.08, 0.08, 0.08, 0.05, 0.08, 0.10, 0.08, 0.05]
+        if is_tracking:
+            ratios = [0.04, 0.06, 0.25, 0.05, 0.08, 0.08, 0.08, 0.05, 0.08, 0.10, 0.08, 0.05]
+            wbs_hdr = [
+                L['col_id'], L['col_wbs'], L['col_name'], L['col_dur'],
+                L['col_start'], L['col_finish'], L['col_actual'], L['col_pct'],
+                L['col_pred'], L['col_role'], L['col_assignee'], L['col_float'],
+            ]
+            wbs_aligns = ['C', 'L', 'L', 'C', 'C', 'C', 'C', 'C', 'L', 'L', 'L', 'C']
+        else:
+            # Design phase: omit Actual Finish & % Complete columns
+            ratios = [0.04, 0.06, 0.34, 0.06, 0.09, 0.09, 0.09, 0.10, 0.08, 0.05]
+            wbs_hdr = [
+                L['col_id'], L['col_wbs'], L['col_name'], L['col_dur'],
+                L['col_start'], L['col_finish'],
+                L['col_pred'], L['col_role'], L['col_assignee'], L['col_float'],
+            ]
+            wbs_aligns = ['C', 'L', 'L', 'C', 'C', 'C', 'L', 'L', 'L', 'C']
+
         col_w = [usable_w * r for r in ratios]
-        wbs_hdr = [
-            L['col_id'], L['col_wbs'], L['col_name'], L['col_dur'],
-            L['col_start'], L['col_finish'], L['col_actual'], L['col_pct'],
-            L['col_pred'], L['col_role'], L['col_assignee'], L['col_float'],
-        ]
         wbs_rows = []
         for t in tasks:
             lvl = int(t.get('level', 1) or 1)
@@ -899,26 +926,32 @@ def build_pdf_bytes(payload: dict[str, Any]) -> bytes:
             indent = '  ' * max(0, lvl - 1)
             name = f"{indent}{'◆ ' if is_ms else ''}{t.get('name', '')}"
             fs = 10 if lvl == 1 else (9 if lvl == 2 else 8)
-            wbs_rows.append({
-                'is_summary': is_sum,
-                'bg': '#EEF2F9' if is_sum else ('#FDECEC' if is_crit else None),
-                'fg': '#B91C1C' if is_crit else '#1E293B',
-                'font_size': fs,
-                'aligns': ['C', 'L', 'L', 'C', 'C', 'C', 'C', 'C', 'L', 'L', 'L', 'C'],
-                'cells': [
-                    str(t.get('rowNum', '')),
-                    t.get('wbs', ''),
-                    name,
-                    str(t.get('duration', 1)),
-                    _fmt_date(t.get('startStr', ''), lang),
-                    _fmt_date(t.get('plannedFinishStr', ''), lang),
+            row_cells = [
+                str(t.get('rowNum', '')),
+                t.get('wbs', ''),
+                name,
+                str(t.get('duration', 1)),
+                _fmt_date(t.get('startStr', ''), lang),
+                _fmt_date(t.get('plannedFinishStr', ''), lang),
+            ]
+            if is_tracking:
+                row_cells.extend([
                     _fmt_date(t.get('actual_finish', ''), lang),
                     f"{round(float(t.get('percentComplete', 0) or 0))}%",
-                    t.get('predecessorsStr', ''),
-                    '' if (is_sum or is_ms) else t.get('resourceTypeName', ''),
-                    '' if is_sum else t.get('resource_name', ''),
-                    str(t.get('totalFloat', 0)),
-                ],
+                ])
+            row_cells.extend([
+                t.get('predecessorsStr', ''),
+                '' if (is_sum or is_ms) else t.get('resourceTypeName', ''),
+                '' if is_sum else t.get('resource_name', ''),
+                str(t.get('totalFloat', 0)),
+            ])
+            wbs_rows.append({
+                'is_summary': is_sum,
+                'bg': '#EEF2F9' if is_sum else ('#FDECEC' if is_crit else ('#FEF7E6' if is_ms else None)),
+                'fg': '#B91C1C' if is_crit else '#1E293B',
+                'font_size': fs,
+                'aligns': wbs_aligns,
+                'cells': row_cells,
             })
         draw_simple_table(L['sec_wbs'], L['sec_wbs'], wbs_hdr, col_w, wbs_rows, row_h=17)
 
@@ -926,26 +959,46 @@ def build_pdf_bytes(payload: dict[str, Any]) -> bytes:
     if sections.get('gantt', True) and tasks:
         _draw_pdf_gantt(
             c, start_page, L, lang, proj, tasks, links, summary, cfg,
-            margin, top_y, bot_y, usable_w,
+            margin, top_y, bot_y, usable_w, is_tracking=is_tracking,
         )
 
-    # ── Chapter 4: Milestone Report ──
+    # ── Chapter 4: Milestone Timeline Chart Page + Milestone Table ──
     if sections.get('milestones', True):
         ms_tasks = [t for t in all_tasks if t.get('is_milestone') and not t.get('isSummary')]
         ms_tasks.sort(key=lambda x: (x.get('effectiveFinishStr') or x.get('plannedFinishStr') or '', x.get('rowNum', 0)))
-        col_w = [usable_w * r for r in [0.10, 0.42, 0.16, 0.16, 0.16]]
-        ms_rows = [{
-            'aligns': ['L', 'L', 'C', 'C', 'C'],
-            'fg': '#B91C1C' if (t.get('isDelayed') or t.get('isOverdue')) else '#1E293B',
-            'cells': [
+
+        # Dedicated Milestone Timeline Chart page
+        _draw_pdf_milestone_chart(
+            c, start_page, draw_section_heading, L, lang, proj, ms_tasks, summary,
+            margin, top_y, bot_y, usable_w,
+        )
+
+        # Milestone Detail Table
+        if is_tracking:
+            col_w = [usable_w * r for r in [0.10, 0.42, 0.16, 0.16, 0.16]]
+            ms_hdr = [L['col_wbs'], L['col_name'], L['col_finish'], L['col_actual'], L['col_status']]
+            ms_aligns = ['L', 'L', 'C', 'C', 'C']
+        else:
+            col_w = [usable_w * r for r in [0.10, 0.56, 0.18, 0.16]]
+            ms_hdr = [L['col_wbs'], L['col_name'], L['col_finish'], L['col_status']]
+            ms_aligns = ['L', 'L', 'C', 'C']
+
+        ms_rows = []
+        for t in ms_tasks:
+            cells = [
                 t.get('wbs', ''),
                 f"◆ {t.get('name', '')}",
                 _fmt_date(t.get('plannedFinishStr', ''), lang),
-                _fmt_date(t.get('actual_finish', ''), lang) or '—',
-                _ms_status_label(t, L),
-            ],
-        } for t in ms_tasks]
-        draw_simple_table(L['sec_ms'], L['sec_ms'], [L['col_wbs'], L['col_name'], L['col_finish'], L['col_actual'], L['col_status']], col_w, ms_rows)
+            ]
+            if is_tracking:
+                cells.append(_fmt_date(t.get('actual_finish', ''), lang) or '—')
+            cells.append(_ms_status_label(t, L))
+            ms_rows.append({
+                'aligns': ms_aligns,
+                'fg': '#B91C1C' if (t.get('isDelayed') or t.get('isOverdue')) else '#1E293B',
+                'cells': cells,
+            })
+        draw_simple_table(L['sec_ms'], L['sec_ms'], ms_hdr, col_w, ms_rows)
 
     # ── Chapter 5: Critical Path Report ──
     if sections.get('critical_path', True):
@@ -1047,7 +1100,7 @@ def build_pdf_bytes(payload: dict[str, Any]) -> bytes:
 
 def _draw_pdf_gantt(
     c, start_page, L, lang, proj, tasks, links, summary, cfg,
-    margin, top_y, bot_y, usable_w,
+    margin, top_y, bot_y, usable_w, is_tracking: bool = False,
 ) -> None:
     """Draw 2D-tiled (rows x time pages) paper-oriented Gantt chart with legend."""
     col_defs = {
@@ -1059,7 +1112,10 @@ def _draw_pdf_gantt(
         'finish': (L['col_finish'], 52, 'C'),
         'percent_complete': (L['col_pct'], 32, 'C'),
     }
-    chosen_cols = [k for k in (cfg.get('gantt_columns') or ['id', 'wbs', 'name', 'duration', 'start', 'finish']) if k in col_defs]
+    chosen_cols = [
+        k for k in (cfg.get('gantt_columns') or ['id', 'wbs', 'name', 'duration', 'start', 'finish'])
+        if k in col_defs and (is_tracking or k != 'percent_complete')
+    ]
     if not chosen_cols:
         chosen_cols = ['id', 'name']
 
@@ -1308,3 +1364,201 @@ def _draw_pdf_gantt(
         y = start_page(L['legend'])
         y = draw_section_heading(y, f"{L['sec_gantt']} — {L['legend']}")
         draw_legend(y - 24)
+
+
+def _draw_pdf_milestone_chart(
+    c, start_page, draw_section_heading, L, lang, proj, ms_tasks, summary,
+    margin, top_y, bot_y, usable_w,
+) -> None:
+    """Draw a dedicated full-page vector Project Milestone Timeline chart."""
+    y = start_page(L['sec_ms_chart'])
+    y = draw_section_heading(y, L['sec_ms_chart'])
+
+    p_start = _parse_iso(summary.get('projectStartStr') or proj.get('start_date', '')) or date.today()
+    p_end = _parse_iso(summary.get('projectFinishStr') or '') or p_start
+    work_days = int(summary.get('totalDuration', 0) or 0)
+    cal_days = max(1, (p_end - p_start).days + 1) if (summary.get('projectFinishStr')) else 0
+
+    # Summary bar (Period, Total Workdays, Total Calendar Days)
+    bar_h = 24
+    c.setFillColor(colors.HexColor('#F8FAFC'))
+    c.setStrokeColor(colors.HexColor('#CBD5E1'))
+    c.setLineWidth(0.7)
+    c.roundRect(margin, y - bar_h, usable_w, bar_h, 4, fill=1, stroke=1)
+    c.setFont(_FONT_NAME, 9)
+    c.setFillColor(colors.HexColor('#1E293B'))
+    period_str = f"{_fmt_date(p_start.strftime('%Y-%m-%d'), lang)} ~ {_fmt_date(p_end.strftime('%Y-%m-%d'), lang)}"
+    sum_text = (
+        f"{L['ms_period']}：{period_str}    |    "
+        f"{L['ms_workdays']}：{work_days} {L['unit_workdays']}    |    "
+        f"{L['ms_caldays']}：{cal_days} {L['unit_caldays']}"
+    )
+    c.drawString(margin + 10, y - 16, sum_text)
+
+    # Legend on the right inside/below summary bar
+    y -= (bar_h + 12)
+    lx = margin + 4
+    c.setFont(_FONT_NAME, 8)
+    legend_items = [
+        ('#16A34A', '#16A34A', L['status_done']),
+        ('#FFFFFF', '#2563EB', L['status_upcoming']),
+        ('#DC2626', '#DC2626', f"{L['status_delayed']} / {L['status_overdue']}"),
+    ]
+    for fill_hex, stroke_hex, txt in legend_items:
+        c.setFillColor(colors.HexColor(fill_hex))
+        c.setStrokeColor(colors.HexColor(stroke_hex))
+        c.setLineWidth(1.2)
+        p = c.beginPath()
+        p.moveTo(lx + 4.5, y + 6)
+        p.lineTo(lx + 9, y + 1.5)
+        p.lineTo(lx + 4.5, y - 3)
+        p.lineTo(lx, y + 1.5)
+        p.close()
+        c.drawPath(p, fill=1, stroke=1)
+        c.setFillColor(colors.HexColor('#334155'))
+        c.drawString(lx + 13, y - 1, txt)
+        lx += c.stringWidth(txt, _FONT_NAME, 8) + 32
+
+    if not ms_tasks:
+        c.setFont(_FONT_NAME, 10)
+        c.setFillColor(colors.HexColor('#64748B'))
+        c.drawCentredString(margin + usable_w / 2, (y + bot_y) / 2, L['no_data'])
+        return
+
+    # Chart frame
+    chart_top = y - 14
+    chart_bot = bot_y + 10
+    chart_h = max(180, chart_top - chart_bot)
+    axis_y = chart_bot + chart_h / 2
+
+    c.setFillColor(colors.white)
+    c.setStrokeColor(colors.HexColor('#E2E8F0'))
+    c.setLineWidth(0.7)
+    c.roundRect(margin, chart_bot, usable_w, chart_h, 4, fill=1, stroke=1)
+
+    # Compute date bounds
+    ms_dates = []
+    for t in ms_tasks:
+        d = _parse_iso(t.get('effectiveFinishStr') or t.get('plannedFinishStr', '')) or p_start
+        ms_dates.append(d)
+
+    min_d = min(p_start, min(ms_dates)) - timedelta(days=4)
+    max_d = max(p_end, max(ms_dates)) + timedelta(days=6)
+    span_days = max(14, (max_d - min_d).days)
+
+    pad_x = 64
+    axis_x1 = margin + pad_x
+    axis_x2 = margin + usable_w - pad_x
+    axis_w = max(100, axis_x2 - axis_x1)
+
+    def day_to_x(d: date) -> float:
+        return axis_x1 + ((d - min_d).days / span_days) * axis_w
+
+    # Horizontal axis line
+    c.setStrokeColor(colors.HexColor('#334155'))
+    c.setLineWidth(2)
+    c.line(axis_x1 - 12, axis_y, axis_x2 + 12, axis_y)
+
+    # Month ticks
+    cur_y, cur_m = min_d.year, min_d.month
+    for _ in range(120):
+        md = date(cur_y, cur_m, 1)
+        if md > max_d:
+            break
+        if md >= min_d:
+            mx = day_to_x(md)
+            c.setStrokeColor(colors.HexColor('#94A3B8'))
+            c.setLineWidth(0.8)
+            c.line(mx, axis_y - 5, mx, axis_y + 5)
+            c.setFont(_FONT_NAME, 7.5)
+            c.setFillColor(colors.HexColor('#64748B'))
+            c.drawCentredString(mx, axis_y - 15, f"{cur_y}/{cur_m:02d}")
+        cur_m += 1
+        if cur_m > 12:
+            cur_m = 1
+            cur_y += 1
+
+    # Today marker
+    today_d = date.today()
+    if min_d <= today_d <= max_d:
+        tx = day_to_x(today_d)
+        c.saveState()
+        c.setStrokeColor(colors.HexColor('#DC2626'))
+        c.setLineWidth(1)
+        c.setDash(3, 3)
+        c.line(tx, chart_bot + 10, tx, chart_top - 16)
+        c.restoreState()
+        c.setFont(_FONT_BOLD, 7.5)
+        c.setFillColor(colors.HexColor('#DC2626'))
+        c.drawCentredString(tx, chart_top - 12, 'TODAY')
+
+    # Plot milestones with alternating above/below callouts & 4-tier anti-overlap staggering
+    max_half_h = (chart_h / 2) - 34
+    tier_step = min(36, max(24, max_half_h / 4))
+    last_x_by_slot: dict[str, float] = {}
+
+    for idx, (t, d) in enumerate(zip(ms_tasks, ms_dates)):
+        cx = day_to_x(d)
+        is_top = (idx % 2 == 0)
+        direction = 1 if is_top else -1  # ReportLab Y increases upward!
+
+        chosen_tier = 0
+        for tier in range(4):
+            key = f"{'T' if is_top else 'B'}_{tier}"
+            prev_x = last_x_by_slot.get(key)
+            if prev_x is None or (cx - prev_x) > 105:
+                chosen_tier = tier
+                break
+            chosen_tier = (tier + 1) % 4
+        last_x_by_slot[f"{'T' if is_top else 'B'}_{chosen_tier}"] = cx
+
+        stem_len = 28 + chosen_tier * tier_step
+        tip_y = axis_y + direction * stem_len
+
+        # Status colors
+        is_delayed = bool(t.get('isDelayed'))
+        is_overdue = bool(t.get('isOverdue'))
+        is_done = float(t.get('percentComplete', 0) or 0) >= 100
+        if is_delayed:
+            fill_c, stroke_c, txt_c = '#DC2626', '#DC2626', '#B91C1C'
+        elif is_done:
+            fill_c, stroke_c, txt_c = '#16A34A', '#16A34A', '#15803D'
+        elif is_overdue:
+            fill_c, stroke_c, txt_c = '#FFFFFF', '#DC2626', '#B91C1C'
+        else:
+            fill_c, stroke_c, txt_c = '#FFFFFF', '#2563EB', '#1E293B'
+
+        r_sz = 6.5
+        # Stem
+        c.setStrokeColor(colors.HexColor(stroke_c))
+        c.setLineWidth(1)
+        c.line(cx, axis_y + direction * r_sz, cx, tip_y)
+
+        # Diamond node
+        c.setFillColor(colors.HexColor(fill_c))
+        c.setStrokeColor(colors.HexColor(stroke_c))
+        c.setLineWidth(1.6)
+        p = c.beginPath()
+        p.moveTo(cx, axis_y + r_sz)
+        p.lineTo(cx + r_sz, axis_y)
+        p.lineTo(cx, axis_y - r_sz)
+        p.lineTo(cx - r_sz, axis_y)
+        p.close()
+        c.drawPath(p, fill=1, stroke=1)
+
+        # Label & Date
+        name_txt = _truncate_text(c, t.get('name', ''), 125, 8.5)
+        date_txt = _fmt_date(d.strftime('%Y-%m-%d'), lang)
+        if is_top:
+            name_y = tip_y + 12
+            date_y = tip_y + 2
+        else:
+            name_y = tip_y - 10
+            date_y = tip_y - 20
+
+        c.setFont(_FONT_BOLD, 8.5)
+        c.setFillColor(colors.HexColor(txt_c))
+        c.drawCentredString(cx, name_y, name_txt)
+        c.setFont(_FONT_NAME, 7.5)
+        c.setFillColor(colors.HexColor('#64748B'))
+        c.drawCentredString(cx, date_y, date_txt)
