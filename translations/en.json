@@ -333,6 +333,7 @@
   "projects.ws.save": "Save",
   "projects.ws.discard": "Discard",
   "projects.ws.export_settings": "Page Setup",
+  "projects.ws.export_gantt_img": "Export Gantt PNG",
   "projects.ws.export_excel": "Export Excel",
   "projects.ws.preview_pdf": "Preview PDF",
   "projects.ws.export_pdf": "Export PDF",

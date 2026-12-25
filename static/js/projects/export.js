@@ -5,12 +5,18 @@
 
   function initExport() {
     const btnSettings = document.getElementById('btnExportSettings');
+    const btnGanttImg = document.getElementById('btnExportGanttImg');
     const btnExcel = document.getElementById('btnExportExcel');
     const btnPreviewPdf = document.getElementById('btnPreviewPdf');
     const btnPdf = document.getElementById('btnExportPdf');
     const btnAll = document.getElementById('btnExportAll');
 
     if (btnSettings) btnSettings.addEventListener('click', openExportSettingsModal);
+    if (btnGanttImg) {
+      btnGanttImg.addEventListener('click', () => {
+        if (window.ProjectGantt) window.ProjectGantt.exportImage();
+      });
+    }
     if (btnExcel) btnExcel.addEventListener('click', () => triggerExport('xlsx'));
     if (btnPreviewPdf) btnPreviewPdf.addEventListener('click', () => triggerExport('pdf_preview'));
     if (btnPdf) btnPdf.addEventListener('click', () => triggerExport('pdf'));

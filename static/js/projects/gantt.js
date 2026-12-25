@@ -548,11 +548,28 @@
         `<line x1="${tx}" y1="0" x2="${tx}" y2="${bodyHeight}" stroke="#e05555" stroke-width="1.4" stroke-dasharray="4,3"/>`;
     }
 
+    const lastParts = {
+      visibleRows,
+      chartWidth,
+      bodyHeight,
+      topCellsHtml: topCells.join(''),
+      botCellsHtml: botCells.join(''),
+      todayHeaderHtml,
+      nonWorkHtml: nonWorkRects.join(''),
+      gridHtml: gridLines.join(''),
+      rowBgHtml: rowBgLines.join(''),
+      enclosureHtml: enclosureBoxes.join(''),
+      arrowHtml: arrowEls.join(''),
+      barHtml: barEls.join(''),
+      todayBodyHtml,
+    };
+    Gantt.lastRender = lastParts;
+
     container.innerHTML = `
       <div class="gantt-sticky-header" style="width:${chartWidth}px">
         <svg width="${chartWidth}" height="${HEADER_H}" xmlns="http://www.w3.org/2000/svg" class="gantt-svg">
-          <g class="gantt-header">${topCells.join('')}${botCells.join('')}</g>
-          <g class="gantt-today-hdr">${todayHeaderHtml}</g>
+          <g class="gantt-header">${lastParts.topCellsHtml}${lastParts.botCellsHtml}</g>
+          <g class="gantt-today-hdr">${lastParts.todayHeaderHtml}</g>
         </svg>
       </div>
       <svg width="${chartWidth}" height="${bodyHeight}" xmlns="http://www.w3.org/2000/svg" class="gantt-svg">
@@ -570,14 +587,187 @@
             <path d="M0,1 L7,4 L0,7 z" fill="#f59e0b"/>
           </marker>
         </defs>
-        <g class="gantt-nonwork">${nonWorkRects.join('')}</g>
-        <g class="gantt-grid">${gridLines.join('')}${rowBgLines.join('')}</g>
-        <g class="gantt-enclosures">${enclosureBoxes.join('')}</g>
-        <g class="gantt-arrows">${arrowEls.join('')}</g>
-        <g class="gantt-bars">${barEls.join('')}</g>
-        <g class="gantt-today">${todayBodyHtml}</g>
+        <g class="gantt-nonwork">${lastParts.nonWorkHtml}</g>
+        <g class="gantt-grid">${lastParts.gridHtml}${lastParts.rowBgHtml}</g>
+        <g class="gantt-enclosures">${lastParts.enclosureHtml}</g>
+        <g class="gantt-arrows">${lastParts.arrowHtml}</g>
+        <g class="gantt-bars">${lastParts.barHtml}</g>
+        <g class="gantt-today">${lastParts.todayBodyHtml}</g>
       </svg>
     `;
+  }
+
+  // Export the complete Gantt chart (matching current view settings) as a single stitched PNG image
+  function exportGanttImage() {
+    if (!ProjectStore.data || !ProjectStore.schedule) return;
+    renderGantt();
+    const parts = Gantt.lastRender;
+    if (!parts || !parts.visibleRows || parts.visibleRows.length === 0) {
+      showToast(window.PT.gantt_empty, true);
+      return;
+    }
+
+    const proj = ProjectStore.data.project || {};
+    const sched = ProjectStore.schedule;
+    const isZh = window.PT.lang === 'zh_TW';
+    const fmtD = (s) => (s && isZh ? s.replace(/-/g, '/') : (s || ''));
+    const calDays = Math.max(1, sched.projectFinishIdx - sched.projectStartIdx + 1);
+    const metaText = `${fmtD(sched.projectStartStr)} ~ ${fmtD(sched.projectFinishStr)}  |  ${sched.totalDuration} ${window.PT.wbs_unit_days} / ${calDays} ${window.PT.ms_unit_caldays}`;
+
+    const BANNER_H = 44;
+    const WBS_COL_W = 54;
+    const NAME_COL_W = 290;
+    const LEFT_W = WBS_COL_W + NAME_COL_W;
+    const totalW = LEFT_W + parts.chartWidth;
+    const totalH = BANNER_H + HEADER_H + parts.bodyHeight;
+    const fontFamily = '-apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", "Segoe UI", sans-serif';
+
+    // Build left WBS task-list strip aligned 1:1 with Gantt rows
+    const leftRowsSvg = [];
+    parts.visibleRows.forEach(({ task, res }, i) => {
+      const ry = i * ROW_H;
+      const isMs = !res.isSummary && !!task.is_milestone;
+      const bg = isMs
+        ? '#2f2c33'
+        : (res.isSummary ? '#23273d' : '#1e2236');
+      const indent = (res.level - 1) * 14;
+      const fs = res.level === 1 ? 13.5 : (res.level === 2 ? 12.5 : 11.5);
+      const fw = res.level === 1 ? 700 : (res.level === 2 || isMs ? 600 : 400);
+      const nameColor = isMs ? '#f5c97b' : (res.level === 1 ? '#f0f4ff' : '#dde3f0');
+      const prefix = isMs ? '◆ ' : '';
+      const rawName = `${prefix}${task.name || ''}`;
+      // Simple clip via SVG clipPath so long names stay neatly inside left strip
+      leftRowsSvg.push(
+        `<rect x="0" y="${ry}" width="${LEFT_W}" height="${ROW_H}" fill="${bg}"/>` +
+        `<line x1="0" y1="${ry + ROW_H}" x2="${LEFT_W}" y2="${ry + ROW_H}" stroke="#2e3450" stroke-width="0.8"/>` +
+        `<line x1="${WBS_COL_W}" y1="${ry}" x2="${WBS_COL_W}" y2="${ry + ROW_H}" stroke="#2e3450" stroke-width="0.6"/>` +
+        `<text x="8" y="${ry + 23}" fill="#8893a8" font-size="11.5" font-family="SFMono-Regular, Consolas, monospace">${escSvg(res.wbs)}</text>` +
+        `<text x="${WBS_COL_W + 10 + indent}" y="${ry + 23}" fill="${nameColor}" font-size="${fs}" font-weight="${fw}" clip-path="url(#ganttLeftClip)">${escSvg(rawName)}</text>`
+      );
+    });
+
+    const fullSvg = `
+      <svg xmlns="http://www.w3.org/2000/svg" width="${totalW}" height="${totalH}" viewBox="0 0 ${totalW} ${totalH}">
+        <style>text { font-family: ${fontFamily}; }</style>
+        <defs>
+          <clipPath id="ganttLeftClip">
+            <rect x="${WBS_COL_W + 4}" y="0" width="${NAME_COL_W - 10}" height="${parts.bodyHeight}"/>
+          </clipPath>
+          <marker id="ganttArrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0,1 L7,4 L0,7 z" fill="#7b89a8"/>
+          </marker>
+          <marker id="ganttArrowCrit" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0,1 L7,4 L0,7 z" fill="#e05555"/>
+          </marker>
+          <marker id="ganttArrowLong" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0,1 L7,4 L0,7 z" fill="#38bdf8"/>
+          </marker>
+          <marker id="ganttArrowLongCrit" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0,1 L7,4 L0,7 z" fill="#f59e0b"/>
+          </marker>
+        </defs>
+
+        <!-- Overall Dark Background -->
+        <rect x="0" y="0" width="${totalW}" height="${totalH}" fill="#141720"/>
+
+        <!-- Top Title Banner -->
+        <rect x="0" y="0" width="${totalW}" height="${BANNER_H}" fill="#1c2030"/>
+        <line x1="0" y1="${BANNER_H}" x2="${totalW}" y2="${BANNER_H}" stroke="#2e3450" stroke-width="1"/>
+        <text x="16" y="28" fill="#f0f4ff" font-size="16" font-weight="700">${escSvg(proj.name || '')}</text>
+        <text x="${totalW - 16}" y="27" text-anchor="end" fill="#8893a8" font-size="12">${escSvg(metaText)}</text>
+
+        <!-- Left WBS Header -->
+        <g transform="translate(0, ${BANNER_H})">
+          <rect x="0" y="0" width="${LEFT_W}" height="${HEADER_H}" fill="#242840" stroke="#2e3450" stroke-width="1"/>
+          <line x1="${WBS_COL_W}" y1="0" x2="${WBS_COL_W}" y2="${HEADER_H}" stroke="#2e3450" stroke-width="0.8"/>
+          <text x="8" y="28" fill="#8893a8" font-size="11.5" font-weight="600">WBS</text>
+          <text x="${WBS_COL_W + 10}" y="28" fill="#8893a8" font-size="11.5" font-weight="600">${escSvg(isZh ? '工作名稱' : 'Task Name')}</text>
+        </g>
+
+        <!-- Left WBS Rows -->
+        <g transform="translate(0, ${BANNER_H + HEADER_H})">
+          ${leftRowsSvg.join('')}
+        </g>
+
+        <!-- Right Gantt Header -->
+        <g transform="translate(${LEFT_W}, ${BANNER_H})">
+          ${parts.topCellsHtml}
+          ${parts.botCellsHtml}
+          ${parts.todayHeaderHtml}
+        </g>
+
+        <!-- Right Gantt Body -->
+        <g transform="translate(${LEFT_W}, ${BANNER_H + HEADER_H})">
+          ${parts.nonWorkHtml}
+          ${parts.gridHtml}
+          ${parts.rowBgHtml}
+          ${parts.enclosureHtml}
+          ${parts.arrowHtml}
+          ${parts.barHtml}
+          ${parts.todayBodyHtml}
+        </g>
+
+        <!-- Vertical divider between left WBS strip and Gantt chart -->
+        <line x1="${LEFT_W}" y1="${BANNER_H}" x2="${LEFT_W}" y2="${totalH}" stroke="#3f4768" stroke-width="1.5"/>
+      </svg>
+    `.trim();
+
+    const safeName = (proj.name || 'project').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'project';
+    const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const svgBlob = new Blob([fullSvg], { type: 'image/svg+xml;charset=utf-8' });
+    const svgUrl = URL.createObjectURL(svgBlob);
+
+    const img = new Image();
+    img.onload = () => {
+      try {
+        // Render at 2x DPI for crisp text, auto-capping to browser canvas limits
+        const maxSide = 14000;
+        let scale = 2;
+        if (totalW * scale > maxSide || totalH * scale > maxSide) {
+          scale = Math.min(maxSide / totalW, maxSide / totalH, 1.5);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(totalW * scale));
+        canvas.height = Math.max(1, Math.round(totalH * scale));
+        const ctx = canvas.getContext('2d');
+        ctx.scale(scale, scale);
+        ctx.drawImage(img, 0, 0, totalW, totalH);
+        URL.revokeObjectURL(svgUrl);
+
+        canvas.toBlob((pngBlob) => {
+          if (!pngBlob) {
+            // Fallback: download SVG directly
+            const fallbackUrl = URL.createObjectURL(svgBlob);
+            const a = document.createElement('a');
+            a.href = fallbackUrl;
+            a.download = `${safeName}_gantt_${stamp}.svg`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(fallbackUrl), 10000);
+            showToast(window.PT.exp_done, false);
+            return;
+          }
+          const pngUrl = URL.createObjectURL(pngBlob);
+          const a = document.createElement('a');
+          a.href = pngUrl;
+          a.download = `${safeName}_gantt_${stamp}.png`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(pngUrl), 15000);
+          showToast(window.PT.exp_done, false);
+        }, 'image/png');
+      } catch (err) {
+        URL.revokeObjectURL(svgUrl);
+        showToast(err.message || window.PT.exp_failed, true);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(svgUrl);
+      showToast(window.PT.exp_failed, true);
+    };
+    img.src = svgUrl;
   }
 
   function syncFromStore() {
@@ -602,5 +792,6 @@
     init: initGantt,
     syncFromStore,
     render: renderGantt,
+    exportImage: exportGanttImage,
   };
 })();
