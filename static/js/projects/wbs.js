@@ -366,7 +366,7 @@
       const isSummary = r.isSummary;
       const isMs = !isSummary && !!t.is_milestone;
       const levelClass = `wbs-level-${Math.min(r.level, 4)}`;
-      const indentPx = (r.level - 1) * 18;
+      const indentPx = (r.level - 1) * 14;
 
       const rowClasses = ['wbs-row', levelClass];
       if (isSel) rowClasses.push('wbs-row--selected');
@@ -396,7 +396,10 @@
             <div class="wbs-name-cell" style="padding-left:${indentPx}px">
               ${toggleHtml}
               ${msIcon}
-              <input type="text" class="wbs-cell-input wbs-name-input" data-field="name" value="${escapeHtml(t.name)}">
+              <div class="wbs-name-marquee-wrap">
+                <input type="text" class="wbs-cell-input wbs-name-input" data-field="name" value="${escapeHtml(t.name)}" title="${escapeHtml(t.name)}">
+                <span class="wbs-name-marquee-text" aria-hidden="true"></span>
+              </div>
               ${overdueIcon}
             </div>
           </td>
@@ -506,9 +509,11 @@
         });
       }
 
-      // Tab / Shift+Tab for Indent / Outdent inside name input
+      // Tab / Shift+Tab for Indent / Outdent inside name input + Hover Marquee
       const nameInput = tr.querySelector('.wbs-name-input');
-      if (nameInput) {
+      const marqueeWrap = tr.querySelector('.wbs-name-marquee-wrap');
+      const marqueeSpan = tr.querySelector('.wbs-name-marquee-text');
+      if (nameInput && marqueeWrap && marqueeSpan) {
         nameInput.addEventListener('keydown', (e) => {
           if (e.key === 'Tab') {
             e.preventDefault();
@@ -520,6 +525,23 @@
             }
           }
         });
+
+        marqueeWrap.addEventListener('mouseenter', () => {
+          if (document.activeElement === nameInput) return;
+          const overflow = nameInput.scrollWidth - nameInput.clientWidth;
+          if (overflow > 4) {
+            marqueeSpan.textContent = nameInput.value;
+            marqueeWrap.style.setProperty('--marquee-shift', `-${overflow + 14}px`);
+            marqueeWrap.style.setProperty('--marquee-dur', `${Math.max(2.6, (overflow / 42) * 2).toFixed(2)}s`);
+            marqueeWrap.classList.add('wbs-name-marquee--active');
+          }
+        });
+
+        const stopMarquee = () => {
+          marqueeWrap.classList.remove('wbs-name-marquee--active');
+        };
+        marqueeWrap.addEventListener('mouseleave', stopMarquee);
+        nameInput.addEventListener('focus', stopMarquee);
       }
 
       // Field change handlers
@@ -540,6 +562,7 @@
 
     if (field === 'name') {
       task.name = el.value;
+      el.title = el.value;
       setDirty(true);
       if (window.ProjectGantt) window.ProjectGantt.render();
       if (window.ProjectMilestones) window.ProjectMilestones.render();

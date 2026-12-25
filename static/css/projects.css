@@ -480,15 +480,19 @@
   font-weight: 700;
 }
 
-/* Hierarchy font sizes (Spec §4.2) */
-.wbs-level-1 .wbs-name-input { font-size: 16px; font-weight: 700; color: #f0f4ff; }
-.wbs-level-2 .wbs-name-input { font-size: 14px; font-weight: 600; color: var(--text); }
-.wbs-level-3 .wbs-name-input { font-size: 13px; font-weight: 500; color: var(--text); }
-.wbs-level-4 .wbs-name-input { font-size: 12px; font-weight: 400; color: var(--text2); }
+/* Hierarchy font sizes (Spec §4.2, refined for wider text capacity) */
+.wbs-level-1 .wbs-name-input,
+.wbs-level-1 .wbs-name-marquee-text { font-size: 14.5px; font-weight: 700; color: #f0f4ff; }
+.wbs-level-2 .wbs-name-input,
+.wbs-level-2 .wbs-name-marquee-text { font-size: 13px; font-weight: 600; color: var(--text); }
+.wbs-level-3 .wbs-name-input,
+.wbs-level-3 .wbs-name-marquee-text { font-size: 12px; font-weight: 500; color: var(--text); }
+.wbs-level-4 .wbs-name-input,
+.wbs-level-4 .wbs-name-marquee-text { font-size: 11.5px; font-weight: 400; color: var(--text2); }
 
-.wbs-td-id { width: 42px; text-align: center; color: var(--text3); font-size: 12px; }
-.wbs-td-wbs { width: 64px; color: var(--text2); font-size: 12px; font-family: "SFMono-Regular", Consolas, monospace; white-space: nowrap; }
-.wbs-td-name { min-width: 240px; }
+.wbs-td-id { width: 36px; text-align: center; color: var(--text3); font-size: 11.5px; }
+.wbs-td-wbs { width: 56px; color: var(--text2); font-size: 11.5px; font-family: "SFMono-Regular", Consolas, monospace; white-space: nowrap; }
+.wbs-td-name { min-width: 320px; }
 .wbs-td-dur { width: 68px; text-align: center; }
 .wbs-td-date { width: 134px; }
 .wbs-td-pct { width: 68px; text-align: center; }
@@ -508,7 +512,49 @@
 .wbs-name-cell {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
+  min-width: 0;
+}
+
+.wbs-name-marquee-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+}
+
+.wbs-name-input {
+  padding-left: 4px !important;
+  padding-right: 4px !important;
+  text-overflow: ellipsis;
+}
+
+.wbs-name-marquee-text {
+  display: none;
+  position: absolute;
+  left: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.wbs-name-marquee--active .wbs-name-input {
+  color: transparent !important;
+}
+
+.wbs-name-marquee--active .wbs-name-marquee-text {
+  display: block;
+  animation: wbsMarquee var(--marquee-dur, 4s) linear infinite;
+}
+
+@keyframes wbsMarquee {
+  0%, 14%   { transform: translate(0, -50%); }
+  62%, 78%  { transform: translate(var(--marquee-shift, -60px), -50%); }
+  100%      { transform: translate(0, -50%); }
 }
 
 .wbs-collapse-btn {
@@ -671,29 +717,29 @@
 .wbs-pane .wbs-table td:nth-child(1) {
   position: sticky;
   left: 0;
-  width: 42px;
-  min-width: 42px;
-  max-width: 42px;
+  width: 36px;
+  min-width: 36px;
+  max-width: 36px;
   box-sizing: border-box;
 }
 
 .wbs-pane .wbs-table th:nth-child(2),
 .wbs-pane .wbs-table td:nth-child(2) {
   position: sticky;
-  left: 42px;
-  width: 64px;
-  min-width: 64px;
-  max-width: 64px;
+  left: 36px;
+  width: 56px;
+  min-width: 56px;
+  max-width: 56px;
   box-sizing: border-box;
 }
 
 .wbs-pane .wbs-table th:nth-child(3),
 .wbs-pane .wbs-table td:nth-child(3) {
   position: sticky;
-  left: 106px;
-  width: 240px;
-  min-width: 240px;
-  max-width: 240px;
+  left: 92px;
+  width: 320px;
+  min-width: 320px;
+  max-width: 320px;
   box-sizing: border-box;
   border-right: 1px solid var(--border);
   box-shadow: 4px 0 8px rgba(0, 0, 0, 0.25);
