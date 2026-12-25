@@ -13,6 +13,7 @@ DB_NAME = 'projects.db'
 
 DEFAULT_EXPORT_SETTINGS: dict[str, Any] = {
     'gantt_left_label': 'none',
+    'wbs_phase': 'design',
     'paper_size': 'A3',
     'orientation': 'landscape',
     'sections': {

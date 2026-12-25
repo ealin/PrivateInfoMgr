@@ -385,6 +385,8 @@
   "projects.wbs.collapse_l2": "Level 2",
   "projects.wbs.show_critical": "Critical Path",
   "projects.wbs.show_float": "Show Float",
+  "projects.wbs.switch_to_tracking": "Switch to Tracking",
+  "projects.wbs.switch_to_design": "Switch to Design",
   "projects.wbs.empty": "No tasks yet. Click \"+ Add Task\" to build your WBS.",
   "projects.wbs.new_task_default": "New Task",
   "projects.wbs.confirm_delete_subtree": "This summary task has {n} subtasks. Delete them all?",

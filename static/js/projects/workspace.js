@@ -170,7 +170,10 @@ function renderAll() {
 
   renderExceptions();
   if (window.ProjectGantt) window.ProjectGantt.syncFromStore();
-  if (window.ProjectWBS) window.ProjectWBS.recomputeAndRender();
+  if (window.ProjectWBS) {
+    window.ProjectWBS.syncFromStore();
+    window.ProjectWBS.recomputeAndRender();
+  }
   if (window.ProjectCost) {
     window.ProjectCost.renderResources();
     window.ProjectCost.renderCost();

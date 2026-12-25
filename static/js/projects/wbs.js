@@ -7,6 +7,7 @@
     selectedTaskId: null,
     showCritical: true,
     showFloat: false,
+    phase: 'design', // 'design' (hide actual_finish & percent) | 'tracking' (show both)
     noteEditingTaskId: null,
   };
 
@@ -41,6 +42,23 @@
         WBS.showFloat = chkFloat.checked;
         renderWBS();
       });
+    }
+
+    const btnPhase = document.getElementById('btnToggleWbsPhase');
+    if (btnPhase) {
+      btnPhase.addEventListener('click', () => {
+        WBS.phase = WBS.phase === 'tracking' ? 'design' : 'tracking';
+        if (ProjectStore.data && ProjectStore.data.project) {
+          if (!ProjectStore.data.project.export_settings) {
+            ProjectStore.data.project.export_settings = {};
+          }
+          ProjectStore.data.project.export_settings.wbs_phase = WBS.phase;
+          setDirty(true);
+        }
+        updatePhaseButton();
+        renderWBS();
+      });
+      updatePhaseButton();
     }
 
     // Note modal handlers
@@ -374,20 +392,38 @@
     recomputeAndRender();
   }
 
+  function updatePhaseButton() {
+    const btn = document.getElementById('btnToggleWbsPhase');
+    if (!btn) return;
+    const isTracking = WBS.phase === 'tracking';
+    btn.textContent = isTracking ? window.PT.wbs_switch_to_design : window.PT.wbs_switch_to_tracking;
+    btn.classList.toggle('btn--primary', isTracking);
+    btn.classList.toggle('btn--ghost', !isTracking);
+  }
+
+  function syncFromStore() {
+    const saved = ProjectStore.data?.project?.export_settings?.wbs_phase || 'design';
+    WBS.phase = saved === 'tracking' ? 'tracking' : 'design';
+    updatePhaseButton();
+  }
+
   // ── Render WBS Table ────────────────────────────────────────────────────
   function renderWBS() {
     const tbody = document.getElementById('wbsTbody');
     const thFloat = document.getElementById('thWbsFloat');
+    const thActual = document.getElementById('thWbsActualFinish');
+    const thPct = document.getElementById('thWbsPercent');
     if (!tbody || !ProjectStore.data || !ProjectStore.schedule) return;
 
-    if (thFloat) {
-      thFloat.style.display = WBS.showFloat ? '' : 'none';
-    }
+    const isTracking = WBS.phase === 'tracking';
+    if (thFloat) thFloat.style.display = WBS.showFloat ? '' : 'none';
+    if (thActual) thActual.style.display = isTracking ? '' : 'none';
+    if (thPct) thPct.style.display = isTracking ? '' : 'none';
 
     const tasks = ProjectStore.data.tasks || [];
     const resTypes = ProjectStore.data.resource_types || [];
     const sched = ProjectStore.schedule;
-    const colCount = WBS.showFloat ? 16 : 15;
+    const colCount = 13 + (isTracking ? 2 : 0) + (WBS.showFloat ? 1 : 0);
 
     if (tasks.length === 0) {
       tbody.innerHTML = `<tr><td colspan="${colCount}" class="text-center text-muted" style="padding:32px">${escapeHtml(window.PT.wbs_empty)}</td></tr>`;
@@ -465,6 +501,7 @@
               : `<input type="date" class="wbs-cell-input wbs-date-input" data-field="planned_finish" value="${escapeHtml(r.plannedFinishStr)}">`
             }
           </td>
+          ${isTracking ? `
           <td class="wbs-td-date">
             ${isSummary
               ? `<span class="wbs-readonly-val">${r.effectiveFinishStr !== r.plannedFinishStr ? escapeHtml(formatDisplayDate(r.effectiveFinishStr)) : '—'}</span>`
@@ -476,7 +513,7 @@
               ? `<span class="wbs-readonly-val">${r.percentComplete}%</span>`
               : `<input type="number" class="wbs-cell-input wbs-num-input" data-field="percent_complete" min="0" max="100" step="5" value="${r.percentComplete}">`
             }
-          </td>
+          </td>` : ''}
           <td class="wbs-td-pred">
             <input type="text" class="wbs-cell-input wbs-pred-input" data-field="predecessors" value="${escapeHtml(r.predecessorsStr)}" placeholder="e.g. 1FS+2">
           </td>
@@ -821,6 +858,7 @@
   // Expose to workspace.js & future modules
   window.ProjectWBS = {
     init: initWBS,
+    syncFromStore,
     recomputeAndRender,
   };
 })();

@@ -385,6 +385,8 @@
   "projects.wbs.collapse_l2": "收攏至第 2 層",
   "projects.wbs.show_critical": "標示要徑",
   "projects.wbs.show_float": "顯示寬裕時間",
+  "projects.wbs.switch_to_tracking": "切換到追蹤階段",
+  "projects.wbs.switch_to_design": "切換到設計階段",
   "projects.wbs.empty": "尚無工作項目，請點擊「+ 新增工作」開始建立 WBS。",
   "projects.wbs.new_task_default": "新工作項目",
   "projects.wbs.confirm_delete_subtree": "此摘要工作包含 {n} 個子工作，確定要一併刪除嗎？",

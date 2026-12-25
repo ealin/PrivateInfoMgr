@@ -156,6 +156,7 @@
             <input type="checkbox" id="chkShowFloat">
             {{ t('projects.wbs.show_float') }}
           </label>
+          <button type="button" class="btn btn--ghost btn--sm" id="btnToggleWbsPhase">{{ t('projects.wbs.switch_to_tracking') }}</button>
           <span class="wbs-toolbar-sep"></span>
           <button type="button" class="btn btn--primary btn--sm" data-gantt-scale="day">{{ t('projects.gantt.scale_day') }}</button>
           <button type="button" class="btn btn--ghost btn--sm" data-gantt-scale="week">{{ t('projects.gantt.scale_week') }}</button>
@@ -190,8 +191,8 @@
                   <th style="text-align:center">{{ t('projects.wbs.col.duration') }}</th>
                   <th>{{ t('projects.wbs.col.start') }}</th>
                   <th>{{ t('projects.wbs.col.planned_finish') }}</th>
-                  <th>{{ t('projects.wbs.col.actual_finish') }}</th>
-                  <th style="text-align:center">{{ t('projects.wbs.col.percent') }}</th>
+                  <th id="thWbsActualFinish" style="display:none">{{ t('projects.wbs.col.actual_finish') }}</th>
+                  <th id="thWbsPercent" style="text-align:center;display:none">{{ t('projects.wbs.col.percent') }}</th>
                   <th>{{ t('projects.wbs.col.predecessors') }}</th>
                   <th>{{ t('projects.wbs.col.resource_type') }}</th>
                   <th>{{ t('projects.wbs.col.resource_name') }}</th>
