@@ -835,10 +835,16 @@ def build_pdf_bytes(payload: dict[str, Any]) -> bytes:
         crit_cnt = sum(1 for t in all_tasks if t.get('isCritical') and not t.get('isSummary'))
         leaf_cnt = sum(1 for t in all_tasks if not t.get('isSummary'))
 
+        cov_start = _parse_iso(summary.get('projectStartStr') or proj.get('start_date', ''))
+        cov_end = _parse_iso(summary.get('projectFinishStr', ''))
+        cov_workdays = int(summary.get('totalDuration', 0) or 0)
+        cov_caldays = max(1, (cov_end - cov_start).days + 1) if (cov_start and cov_end and cov_end >= cov_start) else 0
+        dur_display = f"{cov_workdays} {L['unit_workdays']} / {cov_caldays} {L['unit_caldays']}"
+
         kpis = [
             (L['start_date'], _fmt_date(summary.get('projectStartStr') or proj.get('start_date', ''), lang)),
             (L['finish_date'], _fmt_date(summary.get('projectFinishStr', ''), lang)),
-            (L['duration'], str(summary.get('totalDuration', 0))),
+            (f"{L['ms_workdays']} / {L['ms_caldays']}", dur_display),
             (L['progress'], f"{summary.get('overallPercent', 0)}%"),
             (L['total_cost'], f"{currency} {_fmt_num(cost.get('totalCost', 0))}"),
             (L['task_stats'], f"{leaf_cnt} / {ms_cnt} / {crit_cnt}"),
