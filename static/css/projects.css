@@ -514,14 +514,14 @@
 .wbs-td-id { width: 36px; text-align: center; color: var(--text3); font-size: 11.5px; }
 .wbs-td-wbs { width: 56px; color: var(--text2); font-size: 11.5px; font-family: "SFMono-Regular", Consolas, monospace; white-space: nowrap; }
 .wbs-td-name { min-width: 320px; }
-.wbs-td-dur { width: 68px; text-align: center; }
-.wbs-td-date { width: 134px; }
-.wbs-td-pct { width: 68px; text-align: center; }
+.wbs-td-dur { width: 72px; min-width: 72px; text-align: center; }
+.wbs-td-date { width: 134px; min-width: 130px; }
+.wbs-td-pct { width: 76px; min-width: 76px; text-align: center; }
 .wbs-td-pred { width: 112px; min-width: 104px; }
 .wbs-td-res { width: 120px; min-width: 110px; }
 .wbs-td-res .wbs-cell-select { min-width: 96px; padding: 4px 4px; }
 .wbs-td-rname { width: 110px; min-width: 100px; }
-.wbs-td-units { width: 64px; text-align: center; }
+.wbs-td-units { width: 68px; min-width: 68px; text-align: center; }
 .wbs-td-ms { width: 54px; text-align: center; }
 .wbs-td-num { width: 58px; text-align: center; font-size: 12.5px; color: var(--text2); }
 .wbs-td-note { width: 46px; text-align: center; }
@@ -656,6 +656,15 @@
 
 .wbs-num-input {
   text-align: center;
+  padding-left: 3px !important;
+  padding-right: 3px !important;
+  -moz-appearance: textfield;
+}
+
+.wbs-num-input::-webkit-inner-spin-button,
+.wbs-num-input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 .wbs-date-input {
