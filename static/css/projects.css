@@ -435,7 +435,7 @@
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  min-width: 1220px;
+  min-width: 1360px;
 }
 
 .wbs-table th {
@@ -496,9 +496,10 @@
 .wbs-td-dur { width: 68px; text-align: center; }
 .wbs-td-date { width: 134px; }
 .wbs-td-pct { width: 68px; text-align: center; }
-.wbs-td-pred { width: 112px; }
-.wbs-td-res { width: 130px; }
-.wbs-td-rname { width: 105px; }
+.wbs-td-pred { width: 112px; min-width: 104px; }
+.wbs-td-res { width: 120px; min-width: 110px; }
+.wbs-td-res .wbs-cell-select { min-width: 96px; padding: 4px 4px; }
+.wbs-td-rname { width: 110px; min-width: 100px; }
 .wbs-td-units { width: 64px; text-align: center; }
 .wbs-td-ms { width: 54px; text-align: center; }
 .wbs-td-num { width: 58px; text-align: center; font-size: 12.5px; color: var(--text2); }
