@@ -450,6 +450,10 @@
   "projects.ms.status_upcoming": "未完成",
   "projects.ms.status_delayed": "延遲完成",
   "projects.ms.status_overdue": "已逾期",
+  "projects.ms.summary_range": "專案起迄時間",
+  "projects.ms.summary_workdays": "總工作天數",
+  "projects.ms.summary_caldays": "總日曆天數",
+  "projects.ms.unit_caldays": "日曆天",
 
   "projects.res.title": "職能與費率設定",
   "projects.res.col_name": "職能名稱",

@@ -928,6 +928,29 @@
   gap: 6px;
 }
 
+.ms-summary-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 16px;
+  margin-bottom: 14px;
+  font-size: 13px;
+  color: var(--text2);
+}
+
+.ms-summary-bar strong {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.ms-sum-sep {
+  color: var(--border);
+}
+
 .ms-svg-scroll {
   overflow-x: auto;
   padding: 8px 0;

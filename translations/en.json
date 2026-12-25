@@ -450,6 +450,10 @@
   "projects.ms.status_upcoming": "Upcoming",
   "projects.ms.status_delayed": "Delayed",
   "projects.ms.status_overdue": "Overdue",
+  "projects.ms.summary_range": "Project Period",
+  "projects.ms.summary_workdays": "Total Workdays",
+  "projects.ms.summary_caldays": "Total Calendar Days",
+  "projects.ms.unit_caldays": "days",
 
   "projects.res.title": "Resource Types & Rates",
   "projects.res.col_name": "Role Name",

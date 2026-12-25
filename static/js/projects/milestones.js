@@ -29,10 +29,27 @@
   function renderMilestones() {
     const chartWrap = document.getElementById('milestoneSvgWrap');
     const tbody = document.getElementById('milestoneTbody');
+    const summaryBar = document.getElementById('milestoneSummaryBar');
     if (!chartWrap || !tbody || !ProjectStore.data || !ProjectStore.schedule) return;
 
     const tasks = ProjectStore.data.tasks || [];
     const sched = ProjectStore.schedule;
+
+    // Project schedule summary: date range, total workdays, total calendar days
+    if (summaryBar) {
+      const hasTasks = tasks.length > 0;
+      const startDisp = formatDisplayDate(sched.projectStartStr);
+      const finishDisp = formatDisplayDate(sched.projectFinishStr);
+      const workDays = hasTasks ? sched.totalDuration : 0;
+      const calDays = hasTasks ? Math.max(1, sched.projectFinishIdx - sched.projectStartIdx + 1) : 0;
+      summaryBar.innerHTML = `
+        <span class="ms-sum-item">${escSvg(window.PT.ms_summary_range)}：<strong>${escSvg(startDisp)} ~ ${escSvg(finishDisp)}</strong></span>
+        <span class="ms-sum-sep">|</span>
+        <span class="ms-sum-item">${escSvg(window.PT.ms_summary_workdays)}：<strong>${workDays}</strong> ${escSvg(window.PT.wbs_unit_days)}</span>
+        <span class="ms-sum-sep">|</span>
+        <span class="ms-sum-item">${escSvg(window.PT.ms_summary_caldays)}：<strong>${calDays}</strong> ${escSvg(window.PT.ms_unit_caldays)}</span>
+      `;
+    }
 
     const milestones = [];
     for (const t of tasks) {
