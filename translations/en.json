@@ -375,7 +375,7 @@
   "projects.placeholder.p6_cost": "Coming in Phase P6 (Cost summary by Level-1 WBS and by resource type).",
 
   "projects.wbs.add": "+ Add Task",
-  "projects.wbs.delete": "Delete",
+  "projects.wbs.delete": "Delete Task",
   "projects.wbs.indent": "→ Indent",
   "projects.wbs.outdent": "← Outdent",
   "projects.wbs.move_up": "↑ Up",
@@ -388,6 +388,8 @@
   "projects.wbs.empty": "No tasks yet. Click \"+ Add Task\" to build your WBS.",
   "projects.wbs.new_task_default": "New Task",
   "projects.wbs.confirm_delete_subtree": "This summary task has {n} subtasks. Delete them all?",
+  "projects.wbs.confirm_delete_task": "Delete task \"{name}\"?",
+  "projects.wbs.select_to_delete": "Please select a task row to delete first.",
   "projects.wbs.toggle_collapse": "Collapse / Expand subtasks",
   "projects.wbs.overdue_tip": "Past planned finish and not yet 100% complete",
   "projects.wbs.manual_start_tip": "Manual earliest start constraint (clear date to resume auto-schedule)",
@@ -415,6 +417,7 @@
   "projects.wbs.col.milestone": "MS",
   "projects.wbs.col.float": "Float",
   "projects.wbs.col.note": "Note",
+  "projects.wbs.col.delete": "Del",
 
   "projects.wbs.err_finish_before_start": "Planned finish cannot be earlier than start date.",
   "projects.wbs.err_pred_syntax": "Invalid predecessor format (use e.g. 3, 3,5, 10FS+2, 7SS-1, 4FF+1, 2SF).",

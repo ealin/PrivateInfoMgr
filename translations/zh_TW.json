@@ -375,7 +375,7 @@
   "projects.placeholder.p6_cost": "此頁籤將於 P6 階段實作（依第一層工作／依職能費用評估表）。",
 
   "projects.wbs.add": "+ 新增工作",
-  "projects.wbs.delete": "刪除",
+  "projects.wbs.delete": "刪除工作",
   "projects.wbs.indent": "→ 縮排",
   "projects.wbs.outdent": "← 凸排",
   "projects.wbs.move_up": "↑ 上移",
@@ -388,6 +388,8 @@
   "projects.wbs.empty": "尚無工作項目，請點擊「+ 新增工作」開始建立 WBS。",
   "projects.wbs.new_task_default": "新工作項目",
   "projects.wbs.confirm_delete_subtree": "此摘要工作包含 {n} 個子工作，確定要一併刪除嗎？",
+  "projects.wbs.confirm_delete_task": "確定要刪除工作「{name}」嗎？",
+  "projects.wbs.select_to_delete": "請先點選要刪除的工作列。",
   "projects.wbs.toggle_collapse": "收攏／展開子工作",
   "projects.wbs.overdue_tip": "已超過預計結束日且尚未完成",
   "projects.wbs.manual_start_tip": "已手動指定最早起始日（清空日期可恢復自動排程）",
@@ -415,6 +417,7 @@
   "projects.wbs.col.milestone": "里程碑",
   "projects.wbs.col.float": "寬裕",
   "projects.wbs.col.note": "備註",
+  "projects.wbs.col.delete": "刪除",
 
   "projects.wbs.err_finish_before_start": "預計結束日不可早於起始日。",
   "projects.wbs.err_pred_syntax": "前置工作格式錯誤（支援如 3、3,5、10FS+2、7SS-1、4FF+1、2SF）。",

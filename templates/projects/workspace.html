@@ -136,7 +136,7 @@
     <section class="proj-tab-panel" id="panel-wbs" hidden>
       <div class="wbs-toolbar">
         <div class="wbs-toolbar-group">
-          <button type="button" class="btn btn--primary btn--sm" id="btnWbsAdd">{{ t('projects.wbs.add') }}</button>
+          <button type="button" class="btn btn--primary btn--sm" id="btnWbsAdd" title="Insert">{{ t('projects.wbs.add') }}</button>
           <button type="button" class="btn btn--danger btn--sm" id="btnWbsDelete">{{ t('projects.wbs.delete') }}</button>
           <span class="wbs-toolbar-sep"></span>
           <button type="button" class="btn btn--ghost btn--sm" id="btnWbsIndent" title="Tab">{{ t('projects.wbs.indent') }}</button>
@@ -199,10 +199,11 @@
                   <th style="text-align:center">{{ t('projects.wbs.col.milestone') }}</th>
                   <th id="thWbsFloat" style="text-align:center;display:none">{{ t('projects.wbs.col.float') }}</th>
                   <th style="text-align:center">{{ t('projects.wbs.col.note') }}</th>
+                  <th style="text-align:center">{{ t('projects.wbs.col.delete') }}</th>
                 </tr>
               </thead>
               <tbody id="wbsTbody">
-                <tr><td colspan="14" class="text-center text-muted" style="padding:32px">{{ t('projects.wbs.empty') }}</td></tr>
+                <tr><td colspan="15" class="text-center text-muted" style="padding:32px">{{ t('projects.wbs.empty') }}</td></tr>
               </tbody>
             </table>
           </div>

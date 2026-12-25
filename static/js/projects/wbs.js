@@ -56,6 +56,29 @@
     if (btnNoteClose) {
       btnNoteClose.addEventListener('click', closeNoteModal);
     }
+
+    // Keyboard shortcuts when WBS tab is active and no modal is open
+    document.addEventListener('keydown', (e) => {
+      const panelWbs = document.getElementById('panel-wbs');
+      if (!panelWbs || panelWbs.hidden) return;
+      const noteModal = document.getElementById('modalWbsNote');
+      const expModal = document.getElementById('modalExportSettings');
+      if ((noteModal && !noteModal.hidden) || (expModal && !expModal.hidden)) return;
+
+      if (e.key === 'Insert') {
+        e.preventDefault();
+        addTask();
+        return;
+      }
+
+      if (e.key === 'Delete') {
+        const tag = (document.activeElement && document.activeElement.tagName) || '';
+        if (!['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) && WBS.selectedTaskId !== null) {
+          e.preventDefault();
+          deleteTaskById(WBS.selectedTaskId);
+        }
+      }
+    });
   }
 
   // ── Core Schedule Recompute + Render ────────────────────────────────────
@@ -180,15 +203,27 @@
   }
 
   function deleteSelectedTask() {
-    if (!ProjectStore.data || WBS.selectedTaskId === null) return;
+    if (!ProjectStore.data || WBS.selectedTaskId === null) {
+      showToast(window.PT.wbs_select_to_delete, true);
+      return;
+    }
+    deleteTaskById(WBS.selectedTaskId);
+  }
+
+  function deleteTaskById(taskId) {
+    if (!ProjectStore.data || taskId === null || taskId === undefined) return;
     const tasks = ProjectStore.data.tasks;
-    const idx = findTaskIndex(WBS.selectedTaskId);
+    const idx = findTaskIndex(taskId);
     if (idx === -1) return;
 
+    const task = tasks[idx];
     const range = getSubtreeRange(tasks, idx);
     const childCount = range.end - range.start;
     if (childCount > 0) {
       const msg = window.PT.wbs_confirm_delete_subtree.replace('{n}', childCount);
+      if (!confirm(msg)) return;
+    } else {
+      const msg = window.PT.wbs_confirm_delete_task.replace('{name}', task.name || `#${idx + 1}`);
       if (!confirm(msg)) return;
     }
 
@@ -200,7 +235,7 @@
     // Move selection to adjacent task if any
     if (tasks.length === 0) {
       WBS.selectedTaskId = null;
-    } else {
+    } else if (range.ids.has(WBS.selectedTaskId)) {
       const nextIdx = Math.min(range.start, tasks.length - 1);
       WBS.selectedTaskId = tasks[nextIdx].id;
     }
@@ -344,7 +379,7 @@
     const tasks = ProjectStore.data.tasks || [];
     const resTypes = ProjectStore.data.resource_types || [];
     const sched = ProjectStore.schedule;
-    const colCount = WBS.showFloat ? 15 : 14;
+    const colCount = WBS.showFloat ? 16 : 15;
 
     if (tasks.length === 0) {
       tbody.innerHTML = `<tr><td colspan="${colCount}" class="text-center text-muted" style="padding:32px">${escapeHtml(window.PT.wbs_empty)}</td></tr>`;
@@ -464,6 +499,9 @@
           <td class="wbs-td-note">
             <button type="button" class="wbs-note-btn ${hasNote ? 'wbs-note-btn--has' : ''}" data-action="note" title="${escapeHtml(hasNote ? t.note : window.PT.wbs_note_add)}">📝</button>
           </td>
+          <td class="wbs-td-del">
+            <button type="button" class="wbs-del-btn" data-action="delete" title="${escapeHtml(window.PT.wbs_delete_task)}">&times;</button>
+          </td>
         </tr>
       `);
     }
@@ -506,6 +544,15 @@
         noteBtn.addEventListener('click', (e) => {
           e.stopPropagation();
           openNoteModal(taskId);
+        });
+      }
+
+      // Per-row delete button
+      const delBtn = tr.querySelector('[data-action="delete"]');
+      if (delBtn) {
+        delBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          deleteTaskById(taskId);
         });
       }
 
