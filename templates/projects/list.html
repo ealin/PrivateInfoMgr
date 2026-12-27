@@ -27,6 +27,19 @@
       <div class="proj-empty" style="grid-column:1/-1">{{ t('js.loading') }}</div>
     </div>
 
+    <!-- Standalone Projects DB Backup & Restore Panel -->
+    <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px 24px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-top:8px">
+      <div style="flex:1;min-width:260px">
+        <h3 style="font-size:15px;font-weight:600;color:var(--text)">{{ t('projects.backup.title') }}</h3>
+        <p style="font-size:12px;color:var(--text2);margin-top:4px;line-height:1.5">{{ t('projects.backup.desc') }}</p>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button type="button" class="btn btn--primary btn--sm" id="btnBackupProjectsDb">{{ t('projects.backup.btn_backup') }}</button>
+        <button type="button" class="btn btn--ghost btn--sm" id="btnRestoreProjectsDb">{{ t('projects.backup.btn_restore') }}</button>
+      </div>
+    </div>
+    <input type="file" id="restoreProjectsFileInput" accept=".db" style="display:none">
+
   </div>
 </div>
 

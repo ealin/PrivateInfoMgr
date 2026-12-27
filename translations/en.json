@@ -565,5 +565,15 @@
   "projects.exp.include_cost_prompt": "Include cost information in the PDF report?\n(OK = Include total cost & cost summary pages; Cancel = Exclude all cost info)",
   "projects.exp.generating": "Generating export file...",
   "projects.exp.done": "Export complete!",
-  "projects.exp.failed": "Export failed."
+  "projects.exp.failed": "Export failed.",
+
+  "projects.backup.title": "Projects Database Backup & Restore",
+  "projects.backup.desc": "Back up or restore only the Personal Projects database (projects.db) without affecting other modules. Existing projects data is auto-backed up before restore.",
+  "projects.backup.btn_backup": "Backup Projects DB",
+  "projects.backup.btn_restore": "Restore Projects DB",
+  "projects.backup.restore_confirm": "Restore this Personal Projects backup? This will overwrite all current projects (other modules are unaffected).",
+  "projects.backup.restore_failed": "Failed to restore projects database:",
+  "projects.backup.no_file": "Please select a projects database file (.db).",
+  "projects.backup.invalid_db": "Invalid file: please select a valid Personal Projects SQLite database (.db).",
+  "projects.backup.restore_success": "Projects database restored! Previous database was auto-backed up to:\n{file}"
 }

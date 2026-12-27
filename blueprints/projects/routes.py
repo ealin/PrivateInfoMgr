@@ -4,16 +4,22 @@ from __future__ import annotations
 from datetime import datetime
 from io import BytesIO
 import json
+import os
 import re
+import shutil
+import sqlite3
+import tempfile
 import zipfile
 from flask import Blueprint, Response, jsonify, redirect, render_template, request, send_file, url_for
 
+import config
 from blueprints.projects.exporter import build_excel_bytes, build_pdf_bytes
 
 from blueprints.projects.models import (
     copy_project,
     create_project,
     delete_project,
+    get_db_path,
     get_project_full,
     init_projects_db,
     list_projects,
@@ -215,5 +221,125 @@ def api_export_all():
             as_attachment=True,
             download_name=f'{proj_name}_{stamp}_export.zip',
         )
+    except Exception as exc:
+        return jsonify({'error': str(exc)}), 500
+
+
+# =============================================================================
+# Standalone Projects Database Backup & Restore
+# =============================================================================
+
+_REQUIRED_PROJECTS_TABLES = {
+    'projects',
+    'tasks',
+    'resource_types',
+    'calendar_exceptions',
+    'task_links',
+}
+
+
+def _snapshot_sqlite(src_path: str, dst_path: str) -> None:
+    """Create a consistent SQLite snapshot using the online backup API."""
+    src_conn = sqlite3.connect(src_path)
+    try:
+        dst_conn = sqlite3.connect(dst_path)
+        try:
+            src_conn.backup(dst_conn)
+        finally:
+            dst_conn.close()
+    finally:
+        src_conn.close()
+
+
+@projects_bp.route('/api/backup', methods=['GET'])
+def api_backup_projects_db():
+    """Download a consistent standalone backup of projects.db only."""
+    try:
+        init_projects_db()
+        db_path = get_db_path()
+        stamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+        with tempfile.TemporaryDirectory() as tmpdir:
+            snap_path = os.path.join(tmpdir, 'projects_snapshot.db')
+            _snapshot_sqlite(db_path, snap_path)
+            with open(snap_path, 'rb') as fh:
+                data = fh.read()
+        return send_file(
+            BytesIO(data),
+            mimetype='application/x-sqlite3',
+            as_attachment=True,
+            download_name=f'PersonalProjects_backup_{stamp}.db',
+        )
+    except Exception as exc:
+        return jsonify({'error': str(exc)}), 500
+
+
+@projects_bp.route('/api/restore', methods=['POST'])
+def api_restore_projects_db():
+    """Validate and restore projects.db from an uploaded .db backup."""
+    uploaded = request.files.get('backup_file')
+    if not uploaded or not uploaded.filename:
+        return jsonify({'error': t('projects.backup.no_file')}), 400
+
+    try:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_path = os.path.join(tmpdir, 'uploaded_projects.db')
+            uploaded.save(tmp_path)
+
+            # 1. Verify SQLite3 file header
+            with open(tmp_path, 'rb') as fh:
+                header = fh.read(16)
+            if header != b'SQLite format 3\x00':
+                return jsonify({'error': t('projects.backup.invalid_db')}), 400
+
+            # 2. Verify SQLite integrity & required Personal Projects tables
+            try:
+                chk_conn = sqlite3.connect(tmp_path)
+                try:
+                    integrity = chk_conn.execute('PRAGMA integrity_check').fetchone()
+                    if not integrity or str(integrity[0]).lower() != 'ok':
+                        return jsonify({'error': t('projects.backup.invalid_db')}), 400
+                    rows = chk_conn.execute(
+                        "SELECT name FROM sqlite_master WHERE type='table'"
+                    ).fetchall()
+                    tables = {r[0] for r in rows}
+                finally:
+                    chk_conn.close()
+            except sqlite3.DatabaseError:
+                return jsonify({'error': t('projects.backup.invalid_db')}), 400
+
+            if not _REQUIRED_PROJECTS_TABLES.issubset(tables):
+                return jsonify({'error': t('projects.backup.invalid_db')}), 400
+
+            # 3. Auto-backup current projects.db before overwriting
+            db_path = get_db_path()
+            os.makedirs(os.path.dirname(db_path), exist_ok=True)
+            backup_dir = os.path.join(config.DATA_DIR, 'backups')
+            os.makedirs(backup_dir, exist_ok=True)
+            stamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+            auto_backup_name = f'projects_auto_before_restore_{stamp}.db'
+            auto_backup_path = os.path.join(backup_dir, auto_backup_name)
+            if os.path.exists(db_path):
+                try:
+                    _snapshot_sqlite(db_path, auto_backup_path)
+                except sqlite3.DatabaseError:
+                    shutil.copy2(db_path, auto_backup_path)
+            else:
+                auto_backup_name = '(none)'
+
+            # 4. Overwrite projects.db and remove any stale WAL/SHM files
+            for suffix in ('-wal', '-shm'):
+                sidecar = db_path + suffix
+                if os.path.exists(sidecar):
+                    try:
+                        os.remove(sidecar)
+                    except OSError:
+                        pass
+            shutil.copy2(tmp_path, db_path)
+
+        # 5. Ensure newer schema migrations (e.g. nre_costs, new columns) exist
+        init_projects_db()
+
+        msg = t('projects.backup.restore_success').replace('{file}', auto_backup_name)
+        return jsonify({'success': True, 'message': msg})
     except Exception as exc:
         return jsonify({'error': str(exc)}), 500

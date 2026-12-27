@@ -565,5 +565,15 @@
   "projects.exp.include_cost_prompt": "PDF 報告是否要包含費用資訊？\n（按「確定」包含專案總費用與費用評估表；按「取消」隱藏費用資訊）",
   "projects.exp.generating": "正在產生匯出檔案…",
   "projects.exp.done": "匯出完成！",
-  "projects.exp.failed": "匯出失敗。"
+  "projects.exp.failed": "匯出失敗。",
+
+  "projects.backup.title": "專案管理資料庫備份與還原",
+  "projects.backup.desc": "單獨備份或讀回「個人專案管理」資料庫（projects.db），不影響系統其他模組資料；還原前會自動備份現有專案資料庫。",
+  "projects.backup.btn_backup": "備份專案資料庫",
+  "projects.backup.btn_restore": "讀回專案資料庫",
+  "projects.backup.restore_confirm": "確定要讀回此專案資料庫備份嗎？這將會覆蓋目前所有的個人專案資料（系統其他功能不受影響）！",
+  "projects.backup.restore_failed": "讀回專案資料庫失敗：",
+  "projects.backup.no_file": "請選擇要讀回的專案資料庫檔案（.db）。",
+  "projects.backup.invalid_db": "檔案格式不正確：請選擇有效的「個人專案管理」資料庫檔案（.db）。",
+  "projects.backup.restore_success": "專案資料庫讀回成功！覆蓋前的舊專案資料庫已自動備份至：\n{file}"
 }

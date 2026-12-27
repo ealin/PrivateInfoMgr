@@ -33,6 +33,20 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  const btnBackupDb = document.getElementById('btnBackupProjectsDb');
+  if (btnBackupDb) {
+    btnBackupDb.addEventListener('click', () => {
+      window.location.href = '/projects/api/backup';
+    });
+  }
+
+  const btnRestoreDb = document.getElementById('btnRestoreProjectsDb');
+  const restoreInput = document.getElementById('restoreProjectsFileInput');
+  if (btnRestoreDb && restoreInput) {
+    btnRestoreDb.addEventListener('click', () => restoreInput.click());
+    restoreInput.addEventListener('change', () => handleRestoreProjectsDb(restoreInput));
+  }
+
   // Auto-update days_per_month when weekday checkboxes change in create modal
   const wdContainer = document.getElementById('newProjWeekdays');
   if (wdContainer) {
@@ -244,5 +258,46 @@ async function deleteProject(id, name) {
     loadProjects();
   } catch (err) {
     alert(err.message);
+  }
+}
+
+async function handleRestoreProjectsDb(input) {
+  if (!input.files || input.files.length === 0) return;
+  const file = input.files[0];
+
+  if (!confirm(window.PT.backup_restore_confirm)) {
+    input.value = '';
+    return;
+  }
+
+  const btn = document.getElementById('btnRestoreProjectsDb');
+  const origText = btn ? btn.textContent : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = window.PT.loading;
+  }
+
+  try {
+    const fd = new FormData();
+    fd.append('backup_file', file);
+    const res = await fetch('/projects/api/restore', {
+      method: 'POST',
+      body: fd,
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      alert(data.message);
+      loadProjects();
+    } else {
+      alert(data.error || window.PT.backup_restore_failed);
+    }
+  } catch (err) {
+    alert(`${window.PT.backup_restore_failed} ${err.message}`);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = origText;
+    }
+    input.value = '';
   }
 }
