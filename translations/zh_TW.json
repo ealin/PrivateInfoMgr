@@ -512,6 +512,7 @@
   "projects.nre.subtotal": "其他 NRE 費用小計",
   "projects.nre.category_required": "請輸入費用種類。",
   "projects.nre.kpi_breakdown": "人力 {labor} + NRE {nre}",
+  "projects.nre.sug_pm": "專案管理",
   "projects.nre.sug_tooling": "模具費",
   "projects.nre.sug_cert": "安規認證費",
   "projects.nre.sug_sample": "樣品材料費",

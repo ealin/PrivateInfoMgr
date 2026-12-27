@@ -512,6 +512,7 @@
   "projects.nre.subtotal": "Other NRE Subtotal",
   "projects.nre.category_required": "Cost category is required.",
   "projects.nre.kpi_breakdown": "Labor {labor} + NRE {nre}",
+  "projects.nre.sug_pm": "Project Management",
   "projects.nre.sug_tooling": "Tooling Fee",
   "projects.nre.sug_cert": "Certification Fee",
   "projects.nre.sug_sample": "Sample & Materials",
