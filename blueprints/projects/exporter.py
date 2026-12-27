@@ -1096,8 +1096,11 @@ def build_pdf_bytes(payload: dict[str, Any]) -> bytes:
     nre_items_pdf = payload.get('nre_costs') or cost.get('nreItems') or []
     include_nre_pdf = bool(cost.get('includeNre', False))
     nre_total_pdf = float(cost.get('nreTotal', 0) or 0)
+    cost_view_mode = str(cfg.get('cost_view_mode', 'both')).lower()
+    show_cost_l1 = cost_view_mode in ('by_l1', 'both')
+    show_cost_role = cost_view_mode in ('by_resource', 'both')
 
-    if include_cost and sections.get('cost_by_l1', True):
+    if include_cost and show_cost_l1 and sections.get('cost_by_l1', True):
         col_w = [usable_w * r for r in [0.28, 0.22, 0.11, 0.10, 0.14, 0.15]]
         c1_rows = []
         for grp in cost.get('byL1') or []:
@@ -1151,7 +1154,7 @@ def build_pdf_bytes(payload: dict[str, Any]) -> bytes:
         draw_simple_table(L['sec_cost_l1'], L['sec_cost_l1'], [L['col_l1'], L['col_role'], L['col_effort'], L['col_unit'], L['col_rate'], L['col_cost']], col_w, c1_rows)
 
     # ── Chapter 7: Cost by Resource Type ──
-    if include_cost and sections.get('cost_by_resource', True):
+    if include_cost and show_cost_role and sections.get('cost_by_resource', True):
         col_w = [usable_w * r for r in [0.26, 0.14, 0.12, 0.16, 0.18, 0.14]]
         c2_rows = []
         for it in cost.get('byResource') or []:
