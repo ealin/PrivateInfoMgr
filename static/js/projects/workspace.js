@@ -175,6 +175,7 @@ function renderAll() {
     window.ProjectWBS.recomputeAndRender();
   }
   if (window.ProjectCost) {
+    window.ProjectCost.syncFromStore();
     window.ProjectCost.renderResources();
     window.ProjectCost.renderCost();
   }

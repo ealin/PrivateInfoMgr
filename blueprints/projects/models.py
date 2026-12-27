@@ -17,6 +17,7 @@ DEFAULT_EXPORT_SETTINGS: dict[str, Any] = {
     'gantt_px_per_day': 26,
     'wbs_phase': 'design',
     'include_nre_in_total': True,
+    'cost_view_mode': 'by_l1',
     'paper_size': 'A3',
     'orientation': 'landscape',
     'sections': {

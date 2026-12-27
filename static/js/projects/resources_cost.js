@@ -35,10 +35,23 @@
     modeBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
         CostUI.viewMode = btn.dataset.costView;
+        if (ProjectStore.data && ProjectStore.data.project) {
+          if (!ProjectStore.data.project.export_settings) {
+            ProjectStore.data.project.export_settings = {};
+          }
+          ProjectStore.data.project.export_settings.cost_view_mode = CostUI.viewMode;
+          setDirty(true);
+        }
         updateCostViewButtons();
         renderCostPanel();
       });
     });
+    updateCostViewButtons();
+  }
+
+  function syncFromStore() {
+    const saved = ProjectStore.data?.project?.export_settings?.cost_view_mode || 'by_l1';
+    CostUI.viewMode = ['by_l1', 'by_resource', 'both'].includes(saved) ? saved : 'by_l1';
     updateCostViewButtons();
   }
 
@@ -650,6 +663,7 @@
 
   window.ProjectCost = {
     init: initResourcesAndCost,
+    syncFromStore,
     computeCostSummary,
     renderResources: renderResourcesPanel,
     renderCost: renderCostPanel,
