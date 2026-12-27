@@ -108,6 +108,10 @@ def _labels(lang: str) -> dict[str, str]:
             'sheet_cost_l1': 'Cost by L1',
             'sheet_cost_role': 'Cost by Role',
             'sheet_rates': 'Resource Rates',
+            'sheet_nre': 'Other NRE Costs',
+            'nre_label': 'Other NRE Costs',
+            'nre_cat': 'Cost Category',
+            'nre_amt': 'Amount',
             'project_name': 'Project Name',
             'start_date': 'Start Date',
             'finish_date': 'Est. Finish Date',
@@ -187,6 +191,10 @@ def _labels(lang: str) -> dict[str, str]:
         'sheet_cost_l1': '費用-依第一層工作',
         'sheet_cost_role': '費用-依職能',
         'sheet_rates': '資源費率',
+        'sheet_nre': '其他NRE費用',
+        'nre_label': '其他 NRE 費用',
+        'nre_cat': '費用種類',
+        'nre_amt': '金額',
         'project_name': '專案名稱',
         'start_date': '啟動日期',
         'finish_date': '預計完成日期',
@@ -559,6 +567,32 @@ def build_excel_bytes(payload: dict[str, Any]) -> bytes:
         sc.font = Font(name='Arial', size=10, bold=True)
         r_idx += 1
 
+    nre_items = payload.get('nre_costs') or cost.get('nreItems') or []
+    include_nre = bool(cost.get('includeNre', False))
+    nre_total = float(cost.get('nreTotal', 0) or 0)
+
+    if include_nre and nre_items:
+        for i, nc in enumerate(nre_items):
+            vals = [
+                L['nre_label'] if i == 0 else '',
+                nc.get('category', ''),
+                '—',
+                '—',
+                nc.get('note', ''),
+                round(float(nc.get('amount', 0) or 0), 2),
+            ]
+            for ci, v in enumerate(vals, start=1):
+                c = ws_c1.cell(row=r_idx, column=ci, value=v)
+                c.border = border_thin
+            r_idx += 1
+        for ci in range(1, 7):
+            c = ws_c1.cell(row=r_idx, column=ci)
+            c.fill = fill_sub
+            c.border = border_thin
+        ws_c1.cell(row=r_idx, column=5, value=L['subtotal']).font = Font(name='Arial', size=10, bold=True)
+        ws_c1.cell(row=r_idx, column=6, value=round(nre_total, 2)).font = Font(name='Arial', size=10, bold=True)
+        r_idx += 1
+
     for ci in range(1, 7):
         c = ws_c1.cell(row=r_idx, column=ci)
         c.fill = fill_total
@@ -592,6 +626,15 @@ def build_excel_bytes(payload: dict[str, Any]) -> bytes:
             c.border = border_thin
         r_idx += 1
 
+    if include_nre and nre_total > 0:
+        tot_c = float(cost.get('totalCost', 0) or 0)
+        nre_pct = (nre_total / tot_c * 100.0) if tot_c > 0 else 0.0
+        vals = [L['nre_label'], '—', '—', '—', round(nre_total, 2), f'{round(nre_pct, 1)}%']
+        for ci, v in enumerate(vals, start=1):
+            c = ws_c2.cell(row=r_idx, column=ci, value=v)
+            c.border = border_thin
+        r_idx += 1
+
     for ci in range(1, 7):
         c = ws_c2.cell(row=r_idx, column=ci)
         c.fill = fill_total
@@ -615,6 +658,28 @@ def build_excel_bytes(payload: dict[str, Any]) -> bytes:
         for ci, v in enumerate([rt.get('name', ''), unit_lbl, rt.get('rate', 0), rt.get('note', '')], start=1):
             c = ws_rt.cell(row=r_idx, column=ci, value=v)
             c.border = border_thin
+
+    # ── Sheet 8: Other NRE Costs (if any) ──
+    if nre_items:
+        ws_nre = wb.create_sheet(L['sheet_nre'])
+        nre_headers = [L['nre_cat'], f"{L['nre_amt']} ({currency})", L['col_note']]
+        for ci, (h, w) in enumerate(zip(nre_headers, [26, 18, 42]), start=1):
+            c = ws_nre.cell(row=1, column=ci, value=h)
+            c.font = font_hdr
+            c.fill = fill_hdr
+            c.border = border_thin
+            ws_nre.column_dimensions[get_column_letter(ci)].width = w
+        for r_idx, nc in enumerate(nre_items, start=2):
+            for ci, v in enumerate([nc.get('category', ''), round(float(nc.get('amount', 0) or 0), 2), nc.get('note', '')], start=1):
+                c = ws_nre.cell(row=r_idx, column=ci, value=v)
+                c.border = border_thin
+        tot_row = len(nre_items) + 2
+        for ci in range(1, 4):
+            c = ws_nre.cell(row=tot_row, column=ci)
+            c.fill = fill_total
+            c.border = border_thin
+        ws_nre.cell(row=tot_row, column=1, value=L['subtotal']).font = Font(name='Arial', size=10, bold=True)
+        ws_nre.cell(row=tot_row, column=2, value=round(nre_total, 2)).font = Font(name='Arial', size=10, bold=True)
 
     buf = BytesIO()
     wb.save(buf)
@@ -1028,6 +1093,10 @@ def build_pdf_bytes(payload: dict[str, Any]) -> bytes:
         draw_simple_table(L['sec_crit'], L['sec_crit'], [L['col_wbs'], L['col_name'], L['col_dur'], L['col_start'], L['col_finish'], L['col_float'], L['col_assignee']], col_w, crit_rows)
 
     # ── Chapter 6: Cost by Level 1 ──
+    nre_items_pdf = payload.get('nre_costs') or cost.get('nreItems') or []
+    include_nre_pdf = bool(cost.get('includeNre', False))
+    nre_total_pdf = float(cost.get('nreTotal', 0) or 0)
+
     if include_cost and sections.get('cost_by_l1', True):
         col_w = [usable_w * r for r in [0.28, 0.22, 0.11, 0.10, 0.14, 0.15]]
         c1_rows = []
@@ -1053,9 +1122,28 @@ def build_pdf_bytes(payload: dict[str, Any]) -> bytes:
                 'aligns': ['L', 'L', 'R', 'C', 'R', 'R'],
                 'cells': ['', '', '', '', L['subtotal'], f"{currency} {_fmt_num(grp.get('subtotalCost', 0))}"],
             })
+        if include_nre_pdf and nre_items_pdf:
+            for idx, nc in enumerate(nre_items_pdf):
+                c1_rows.append({
+                    'aligns': ['L', 'L', 'R', 'C', 'R', 'R'],
+                    'cells': [
+                        L['nre_label'] if idx == 0 else '',
+                        nc.get('category', ''),
+                        '—',
+                        '—',
+                        nc.get('note', ''),
+                        f"{currency} {_fmt_num(nc.get('amount', 0))}",
+                    ],
+                })
+            c1_rows.append({
+                'bg': '#F1F5F9',
+                'aligns': ['L', 'L', 'R', 'C', 'R', 'R'],
+                'cells': ['', '', '', '', L['subtotal'], f"{currency} {_fmt_num(nre_total_pdf)}"],
+            })
         if c1_rows:
             c1_rows.append({
                 'bg': '#DBEAFE',
+                'bold': True,
                 'font_size': 9.5,
                 'aligns': ['L', 'L', 'R', 'C', 'R', 'R'],
                 'cells': ['', '', '', '', L['grand_total'], f"{currency} {_fmt_num(cost.get('totalCost', 0))}"],
@@ -1079,9 +1167,24 @@ def build_pdf_bytes(payload: dict[str, Any]) -> bytes:
                     f"{round(float(it.get('sharePct', 0) or 0), 1)}%",
                 ],
             })
+        if include_nre_pdf and nre_total_pdf > 0:
+            tot_c = float(cost.get('totalCost', 0) or 0)
+            nre_pct = (nre_total_pdf / tot_c * 100.0) if tot_c > 0 else 0.0
+            c2_rows.append({
+                'aligns': ['L', 'R', 'C', 'R', 'R', 'R'],
+                'cells': [
+                    L['nre_label'],
+                    '—',
+                    '—',
+                    '—',
+                    f"{currency} {_fmt_num(nre_total_pdf)}",
+                    f"{round(nre_pct, 1)}%",
+                ],
+            })
         if c2_rows:
             c2_rows.append({
                 'bg': '#DBEAFE',
+                'bold': True,
                 'font_size': 9.5,
                 'aligns': ['L', 'R', 'C', 'R', 'R', 'R'],
                 'cells': ['', '', '', L['grand_total'], f"{currency} {_fmt_num(cost.get('totalCost', 0))}", '100%' if float(cost.get('totalCost', 0) or 0) > 0 else '0%'],

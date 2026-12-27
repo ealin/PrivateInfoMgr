@@ -1152,3 +1152,30 @@
   gap: 8px;
   margin-top: 4px;
 }
+
+/* ── Other NRE Costs Input Row ──────────────────────────────────────────── */
+.nre-add-row {
+  display: grid;
+  grid-template-columns: 1.3fr 160px 1.6fr auto;
+  gap: 10px;
+  align-items: end;
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+@media (max-width: 760px) {
+  .nre-add-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.nre-add-row .form-group {
+  margin-top: 0 !important;
+}
+
+.nre-add-row input {
+  width: 100%;
+  padding: 7px 10px;
+  font-size: 13px;
+}

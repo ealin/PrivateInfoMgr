@@ -315,6 +315,58 @@
       <div style="max-width:1160px">
         <div class="cost-kpi-grid" id="costKpiGrid"></div>
 
+        <!-- Other NRE Costs Panel -->
+        <div class="ms-card" id="nreCostCard">
+          <div class="proj-panel-header">
+            <h2 class="proj-panel-title">{{ t('projects.nre.title') }}</h2>
+            <label class="weekday-chip" style="padding:5px 12px">
+              <input type="checkbox" id="chkIncludeNre" checked>
+              <span>{{ t('projects.nre.include_toggle') }}</span>
+            </label>
+          </div>
+
+          <div class="nre-add-row">
+            <div class="form-group">
+              <label>{{ t('projects.nre.col_category') }} <span class="required">*</span></label>
+              <input type="text" id="nreNewCategory" list="nreCategorySuggestions" placeholder="{{ t('projects.nre.category_ph') }}">
+            </div>
+            <div class="form-group">
+              <label>{{ t('projects.nre.col_amount') }} (<span id="nreCurrencyLabel">USD</span>) <span class="required">*</span></label>
+              <input type="number" id="nreNewAmount" min="0" step="any" placeholder="e.g. 5000">
+            </div>
+            <div class="form-group">
+              <label>{{ t('projects.nre.col_note') }}</label>
+              <input type="text" id="nreNewNote" placeholder="{{ t('projects.nre.note_ph') }}">
+            </div>
+            <button type="button" class="btn btn--primary btn--sm" id="btnAddNreCost" style="height:35px">{{ t('projects.nre.add') }}</button>
+          </div>
+
+          <datalist id="nreCategorySuggestions">
+            <option value="{{ t('projects.nre.sug_tooling') }}">
+            <option value="{{ t('projects.nre.sug_cert') }}">
+            <option value="{{ t('projects.nre.sug_sample') }}">
+            <option value="{{ t('projects.nre.sug_outsource') }}">
+            <option value="{{ t('projects.nre.sug_equip') }}">
+            <option value="{{ t('projects.nre.sug_license') }}">
+          </datalist>
+
+          <div class="table-wrap">
+            <table class="records-table">
+              <thead>
+                <tr>
+                  <th>{{ t('projects.nre.col_category') }}</th>
+                  <th style="width:160px;text-align:right">{{ t('projects.nre.col_amount') }}</th>
+                  <th>{{ t('projects.nre.col_note') }}</th>
+                  <th style="width:70px;text-align:right">{{ t('projects.cal.actions') }}</th>
+                </tr>
+              </thead>
+              <tbody id="nreCostsTbody">
+                <tr><td colspan="4" class="text-center text-muted" style="padding:20px">{{ t('projects.nre.empty') }}</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
         <div class="cost-toolbar">
           <button type="button" class="btn btn--primary btn--sm" data-cost-view="by_l1">{{ t('projects.cost.view_by_l1') }}</button>
           <button type="button" class="btn btn--ghost btn--sm" data-cost-view="by_resource">{{ t('projects.cost.view_by_role') }}</button>

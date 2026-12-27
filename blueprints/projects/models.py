@@ -16,6 +16,7 @@ DEFAULT_EXPORT_SETTINGS: dict[str, Any] = {
     'gantt_view_scale': 'day',
     'gantt_px_per_day': 26,
     'wbs_phase': 'design',
+    'include_nre_in_total': True,
     'paper_size': 'A3',
     'orientation': 'landscape',
     'sections': {
@@ -128,10 +129,20 @@ def init_projects_db() -> None:
                 FOREIGN KEY (successor_id) REFERENCES tasks(id) ON DELETE CASCADE
             );
 
+            CREATE TABLE IF NOT EXISTS nre_costs (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                project_id  INTEGER NOT NULL,
+                category    TEXT NOT NULL,
+                amount      REAL NOT NULL DEFAULT 0,
+                note        TEXT NOT NULL DEFAULT '',
+                FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+            );
+
             CREATE INDEX IF NOT EXISTS idx_cal_exc_project ON calendar_exceptions(project_id);
             CREATE INDEX IF NOT EXISTS idx_res_types_project ON resource_types(project_id);
             CREATE INDEX IF NOT EXISTS idx_tasks_project ON tasks(project_id, sort_order);
             CREATE INDEX IF NOT EXISTS idx_task_links_project ON task_links(project_id);
+            CREATE INDEX IF NOT EXISTS idx_nre_costs_project ON nre_costs(project_id);
         ''')
         conn.commit()
     finally:
@@ -319,6 +330,17 @@ def copy_project(
                     (new_pid, p_new, s_new, lk['type'], lk['lag_days']),
                 )
 
+        # Copy other NRE costs
+        nres = conn.execute(
+            'SELECT category, amount, note FROM nre_costs WHERE project_id = ? ORDER BY id ASC',
+            (project_id,),
+        ).fetchall()
+        for nc in nres:
+            conn.execute(
+                'INSERT INTO nre_costs (project_id, category, amount, note) VALUES (?, ?, ?, ?)',
+                (new_pid, nc['category'], nc['amount'], nc['note']),
+            )
+
         conn.commit()
         return new_pid
     except Exception:
@@ -377,6 +399,10 @@ def get_project_full(project_id: int) -> dict | None:
             'SELECT id, predecessor_id, successor_id, type, lag_days FROM task_links WHERE project_id = ? ORDER BY id ASC',
             (project_id,),
         ).fetchall()
+        nres = conn.execute(
+            'SELECT id, category, amount, note FROM nre_costs WHERE project_id = ? ORDER BY id ASC',
+            (project_id,),
+        ).fetchall()
 
         return {
             'project': proj,
@@ -384,6 +410,7 @@ def get_project_full(project_id: int) -> dict | None:
             'resource_types': [dict(r) for r in resources],
             'tasks': [dict(r) for r in tasks],
             'task_links': [dict(r) for r in links],
+            'nre_costs': [dict(r) for r in nres],
         }
     finally:
         conn.close()
@@ -539,6 +566,19 @@ def save_project_full(project_id: int, payload: dict[str, Any]) -> dict | None:
                        VALUES (?, ?, ?, ?, ?)''',
                     (project_id, p_new, s_new, l_type, lag),
                 )
+
+        # Replace nre_costs
+        conn.execute('DELETE FROM nre_costs WHERE project_id = ?', (project_id,))
+        for nc in payload.get('nre_costs') or []:
+            cat = str(nc.get('category', '')).strip()
+            if not cat:
+                continue
+            amt = float(nc.get('amount', 0) or 0)
+            note = str(nc.get('note', '') or '').strip()
+            conn.execute(
+                'INSERT INTO nre_costs (project_id, category, amount, note) VALUES (?, ?, ?, ?)',
+                (project_id, cat, amt, note),
+            )
 
         conn.commit()
     except Exception:

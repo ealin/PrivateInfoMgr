@@ -13,6 +13,24 @@
       btnAdd.addEventListener('click', handleAddResourceType);
     }
 
+    const btnAddNre = document.getElementById('btnAddNreCost');
+    if (btnAddNre) {
+      btnAddNre.addEventListener('click', handleAddNreCost);
+    }
+
+    const chkNre = document.getElementById('chkIncludeNre');
+    if (chkNre) {
+      chkNre.addEventListener('change', () => {
+        if (!ProjectStore.data || !ProjectStore.data.project) return;
+        if (!ProjectStore.data.project.export_settings) {
+          ProjectStore.data.project.export_settings = {};
+        }
+        ProjectStore.data.project.export_settings.include_nre_in_total = chkNre.checked;
+        setDirty(true);
+        renderCostPanel();
+      });
+    }
+
     const modeBtns = document.querySelectorAll('[data-cost-view]');
     modeBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -141,7 +159,18 @@
     }
 
     const byResource = Array.from(byRoleMap.values());
-    totalCost = byResource.reduce((acc, it) => acc + it.cost, 0);
+    const laborCost = byResource.reduce((acc, it) => acc + it.cost, 0);
+
+    const nreItems = (projectData.nre_costs || []).map((nc) => ({
+      id: nc.id,
+      category: nc.category || '',
+      amount: parseFloat(nc.amount) || 0,
+      note: nc.note || '',
+    }));
+    const nreTotal = nreItems.reduce((acc, it) => acc + it.amount, 0);
+    const includeNre = project.export_settings?.include_nre_in_total !== false;
+
+    totalCost = laborCost + (includeNre ? nreTotal : 0);
     byResource.forEach((it) => {
       it.sharePct = totalCost > 0 ? (it.cost / totalCost) * 100 : 0;
     });
@@ -149,6 +178,10 @@
     return {
       currency,
       daysPerMonth,
+      laborCost,
+      nreItems,
+      nreTotal,
+      includeNre,
       totalCost,
       totalPersonDays,
       totalPersonMonths: totalPersonDays / daysPerMonth,
@@ -296,6 +329,124 @@
     renderCostPanel();
   }
 
+  // ── Other NRE Costs Editor (Tab 5) ─────────────────────────────────────
+  function handleAddNreCost() {
+    if (!ProjectStore.data) return;
+    if (!Array.isArray(ProjectStore.data.nre_costs)) {
+      ProjectStore.data.nre_costs = [];
+    }
+    const catEl = document.getElementById('nreNewCategory');
+    const amtEl = document.getElementById('nreNewAmount');
+    const noteEl = document.getElementById('nreNewNote');
+
+    const category = catEl.value.trim();
+    const amount = parseFloat(amtEl.value);
+    const note = noteEl.value.trim();
+
+    if (!category) {
+      showToast(window.PT.nre_category_required, true);
+      catEl.focus();
+      return;
+    }
+    if (isNaN(amount) || amount < 0) {
+      showToast(window.PT.invalid_data, true);
+      amtEl.focus();
+      return;
+    }
+
+    ProjectStore.data.nre_costs.push({
+      id: ProjectStore.nextTempId(),
+      category,
+      amount,
+      note,
+    });
+
+    catEl.value = '';
+    amtEl.value = '';
+    noteEl.value = '';
+    catEl.focus();
+
+    setDirty(true);
+    renderCostPanel();
+  }
+
+  function renderNrePanel(currency) {
+    const tbody = document.getElementById('nreCostsTbody');
+    const currLbl = document.getElementById('nreCurrencyLabel');
+    const chk = document.getElementById('chkIncludeNre');
+    if (currLbl) currLbl.textContent = currency;
+    if (chk && ProjectStore.data?.project) {
+      chk.checked = ProjectStore.data.project.export_settings?.include_nre_in_total !== false;
+    }
+    if (!tbody || !ProjectStore.data) return;
+
+    const list = ProjectStore.data.nre_costs || [];
+    if (list.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="4" class="text-center text-muted" style="padding:20px">${escapeHtml(window.PT.nre_empty)}</td></tr>`;
+      return;
+    }
+
+    let nreSum = 0;
+    const rows = list.map((nc, idx) => {
+      nreSum += parseFloat(nc.amount) || 0;
+      return `
+        <tr data-nre-idx="${idx}">
+          <td>
+            <input type="text" class="wbs-cell-input" data-nre-field="category" list="nreCategorySuggestions" value="${escapeHtml(nc.category)}">
+          </td>
+          <td style="width:160px">
+            <input type="number" class="wbs-cell-input wbs-num-input" style="text-align:right" data-nre-field="amount" min="0" step="any" value="${nc.amount}">
+          </td>
+          <td>
+            <input type="text" class="wbs-cell-input" data-nre-field="note" value="${escapeHtml(nc.note || '')}" placeholder="—">
+          </td>
+          <td style="width:70px;text-align:right">
+            <button type="button" class="btn btn--danger btn--sm" data-nre-del="${idx}">&times;</button>
+          </td>
+        </tr>
+      `;
+    });
+
+    rows.push(`
+      <tr class="cost-subtotal-row">
+        <td style="font-weight:700">${escapeHtml(window.PT.nre_subtotal)}</td>
+        <td style="text-align:right;font-weight:700">${escapeHtml(fmtMoney(nreSum, currency))}</td>
+        <td colspan="2"></td>
+      </tr>
+    `);
+
+    tbody.innerHTML = rows.join('');
+
+    tbody.querySelectorAll('[data-nre-field]').forEach((el) => {
+      const tr = el.closest('tr');
+      const idx = parseInt(tr.dataset.nreIdx, 10);
+      const field = el.dataset.nreField;
+      el.addEventListener('input', () => {
+        const item = ProjectStore.data.nre_costs[idx];
+        if (!item) return;
+        if (field === 'amount') {
+          const val = parseFloat(el.value);
+          if (isNaN(val) || val < 0) return;
+          item.amount = val;
+        } else {
+          item[field] = el.value;
+        }
+        setDirty(true);
+        // Refresh KPI & summary tables without losing focus inside NRE input
+        refreshCostSummariesOnly();
+      });
+    });
+
+    tbody.querySelectorAll('[data-nre-del]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.dataset.nreDel, 10);
+        ProjectStore.data.nre_costs.splice(idx, 1);
+        setDirty(true);
+        renderCostPanel();
+      });
+    });
+  }
+
   // ── Cost Estimation Tables (Tab 5) ─────────────────────────────────────
   function fmtMoney(val, currency) {
     const rounded = Math.round(val * 100) / 100;
@@ -308,18 +459,28 @@
     return rounded.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
   }
 
-  function renderCostPanel() {
+  function refreshCostSummariesOnly() {
     if (!ProjectStore.data || !ProjectStore.schedule) return;
     const summary = computeCostSummary(ProjectStore.data, ProjectStore.schedule);
     ProjectStore.costSummary = summary;
 
+    // Update NRE subtotal cell if visible
+    const nreSubCell = document.querySelector('#nreCostsTbody .cost-subtotal-row td:nth-child(2)');
+    if (nreSubCell) {
+      nreSubCell.textContent = fmtMoney(summary.nreTotal, summary.currency);
+    }
+
     // Top KPI cards
     const kpiEl = document.getElementById('costKpiGrid');
     if (kpiEl) {
+      const breakdownSub = (summary.includeNre && summary.nreTotal > 0)
+        ? `<div class="cost-kpi-sub">${escapeHtml(window.PT.nre_kpi_breakdown.replace('{labor}', fmtMoney(summary.laborCost, summary.currency)).replace('{nre}', fmtMoney(summary.nreTotal, summary.currency)))}</div>`
+        : '';
       kpiEl.innerHTML = `
         <div class="cost-kpi-card">
           <div class="cost-kpi-label">${escapeHtml(window.PT.cost_total_project)}</div>
           <div class="cost-kpi-val" style="color:var(--accent)">${escapeHtml(fmtMoney(summary.totalCost, summary.currency))}</div>
+          ${breakdownSub}
         </div>
         <div class="cost-kpi-card">
           <div class="cost-kpi-label">${escapeHtml(window.PT.cost_total_days)}</div>
@@ -346,12 +507,20 @@
     renderCostByResource(summary);
   }
 
+  function renderCostPanel() {
+    if (!ProjectStore.data || !ProjectStore.schedule) return;
+    const currency = ProjectStore.data.project?.currency || 'USD';
+    renderNrePanel(currency);
+    refreshCostSummariesOnly();
+  }
+
   function renderCostByL1(summary) {
     const tbody = document.getElementById('costByL1Tbody');
     if (!tbody) return;
 
     const nonEmptyGroups = summary.byL1.filter((g) => g.items.length > 0);
-    if (nonEmptyGroups.length === 0) {
+    const showNre = summary.includeNre && summary.nreItems.length > 0;
+    if (nonEmptyGroups.length === 0 && !showNre) {
       tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted" style="padding:28px">${escapeHtml(window.PT.cost_empty)}</td></tr>`;
       return;
     }
@@ -382,6 +551,30 @@
       `);
     }
 
+    if (showNre) {
+      summary.nreItems.forEach((nc, idx) => {
+        const l1Cell = idx === 0
+          ? `<td rowspan="${summary.nreItems.length + 1}" class="cost-l1-cell">${escapeHtml(window.PT.nre_label)}</td>`
+          : '';
+        rows.push(`
+          <tr>
+            ${l1Cell}
+            <td>${escapeHtml(nc.category)}</td>
+            <td style="text-align:right;color:var(--text3)">—</td>
+            <td style="text-align:center;color:var(--text3)">—</td>
+            <td style="text-align:right;color:var(--text2);font-size:12px">${escapeHtml(nc.note || '—')}</td>
+            <td style="text-align:right;font-weight:600">${escapeHtml(fmtMoney(nc.amount, summary.currency))}</td>
+          </tr>
+        `);
+      });
+      rows.push(`
+        <tr class="cost-subtotal-row">
+          <td colspan="4" style="text-align:right;font-weight:600">${escapeHtml(window.PT.cost_subtotal)}</td>
+          <td style="text-align:right;font-weight:700">${escapeHtml(fmtMoney(summary.nreTotal, summary.currency))}</td>
+        </tr>
+      `);
+    }
+
     rows.push(`
       <tr class="cost-grandtotal-row">
         <td colspan="5" style="text-align:right;font-weight:700">${escapeHtml(window.PT.cost_grand_total)}</td>
@@ -396,7 +589,8 @@
     const tbody = document.getElementById('costByRoleTbody');
     if (!tbody) return;
 
-    if (summary.byResource.length === 0) {
+    const showNre = summary.includeNre && summary.nreTotal > 0;
+    if (summary.byResource.length === 0 && !showNre) {
       tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted" style="padding:28px">${escapeHtml(window.PT.cost_empty)}</td></tr>`;
       return;
     }
@@ -421,6 +615,27 @@
         </tr>
       `;
     });
+
+    if (showNre) {
+      const nreShare = summary.totalCost > 0 ? (summary.nreTotal / summary.totalCost) * 100 : 0;
+      const pctStr = `${Math.round(nreShare * 10) / 10}%`;
+      const barW = Math.min(100, Math.round(nreShare));
+      rows.push(`
+        <tr>
+          <td style="font-weight:600;color:#7dd9a8">${escapeHtml(window.PT.nre_label)}</td>
+          <td style="text-align:right;color:var(--text3)">—</td>
+          <td style="text-align:center;color:var(--text3)">—</td>
+          <td style="text-align:right;color:var(--text3)">—</td>
+          <td style="text-align:right;font-weight:600">${escapeHtml(fmtMoney(summary.nreTotal, summary.currency))}</td>
+          <td style="width:160px">
+            <div class="cost-share-wrap">
+              <div class="cost-share-bar"><div class="cost-share-fill" style="width:${barW}%;background:var(--success)"></div></div>
+              <span class="cost-share-pct">${pctStr}</span>
+            </div>
+          </td>
+        </tr>
+      `);
+    }
 
     rows.push(`
       <tr class="cost-grandtotal-row">

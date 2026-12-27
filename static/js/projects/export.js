@@ -194,6 +194,7 @@
       project: data.project,
       calendar_exceptions: data.calendar_exceptions || [],
       resource_types: data.resource_types || [],
+      nre_costs: data.nre_costs || [],
       tasks: computedTasks,
       task_links: data.task_links || [],
       summary: {
