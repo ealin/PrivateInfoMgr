@@ -472,6 +472,9 @@
         <tr class="${rowClasses.join(' ')}" data-task-id="${t.id}">
           <td class="wbs-td-id">${r.rowNum}</td>
           <td class="wbs-td-wbs">${escapeHtml(r.wbs)}</td>
+          <td class="wbs-td-note">
+            <button type="button" class="wbs-note-btn ${hasNote ? 'wbs-note-btn--has' : ''}" data-action="note" title="${escapeHtml(hasNote ? t.note : window.PT.wbs_note_add)}">📝</button>
+          </td>
           <td class="wbs-td-name">
             <div class="wbs-name-cell" style="padding-left:${indentPx}px">
               ${toggleHtml}
@@ -542,9 +545,6 @@
             }
           </td>
           ${floatCell}
-          <td class="wbs-td-note">
-            <button type="button" class="wbs-note-btn ${hasNote ? 'wbs-note-btn--has' : ''}" data-action="note" title="${escapeHtml(hasNote ? t.note : window.PT.wbs_note_add)}">📝</button>
-          </td>
           <td class="wbs-td-del">
             <button type="button" class="wbs-del-btn" data-action="delete" title="${escapeHtml(window.PT.wbs_delete_task)}">&times;</button>
           </td>
