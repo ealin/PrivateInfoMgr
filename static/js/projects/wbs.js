@@ -9,6 +9,7 @@
     showFloat: false,
     phase: 'design', // 'design' (hide actual_finish & percent) | 'tracking' (show both)
     noteEditingTaskId: null,
+    clipboard: null, // { mode: 'copy'|'cut', rootId, sourceIds: Set, tasks: [], links: [] }
   };
 
   function initWBS() {
@@ -17,6 +18,9 @@
 
     btnAdd.addEventListener('click', addTask);
     document.getElementById('btnWbsDelete').addEventListener('click', deleteSelectedTask);
+    document.getElementById('btnWbsCopy')?.addEventListener('click', copySelectedTask);
+    document.getElementById('btnWbsCut')?.addEventListener('click', cutSelectedTask);
+    document.getElementById('btnWbsPaste')?.addEventListener('click', pasteTask);
     document.getElementById('btnWbsIndent').addEventListener('click', indentSelectedTask);
     document.getElementById('btnWbsOutdent').addEventListener('click', outdentSelectedTask);
     document.getElementById('btnWbsUp').addEventListener('click', () => moveSelectedTask(-1));
@@ -103,6 +107,35 @@
           e.preventDefault();
           deleteTaskById(WBS.selectedTaskId);
         }
+        return;
+      }
+
+      const tag = (document.activeElement && document.activeElement.tagName) || '';
+      const inEditable = ['INPUT', 'TEXTAREA', 'SELECT'].includes(tag);
+
+      if (!inEditable && (e.ctrlKey || e.metaKey) && !e.altKey) {
+        const key = (e.key || '').toLowerCase();
+        if (key === 'c') {
+          e.preventDefault();
+          copySelectedTask();
+          return;
+        }
+        if (key === 'x') {
+          e.preventDefault();
+          cutSelectedTask();
+          return;
+        }
+        if (key === 'v') {
+          e.preventDefault();
+          pasteTask();
+          return;
+        }
+      }
+
+      if (!inEditable && e.key === 'Escape' && WBS.clipboard) {
+        e.preventDefault();
+        clearClipboard();
+        renderWBS();
       }
     }, true);
   }
@@ -258,6 +291,15 @@
       (lk) => !range.ids.has(lk.predecessor_id) && !range.ids.has(lk.successor_id)
     );
 
+    if (WBS.clipboard && WBS.clipboard.mode === 'cut') {
+      for (const delId of range.ids) {
+        if (WBS.clipboard.sourceIds.has(delId)) {
+          clearClipboard();
+          break;
+        }
+      }
+    }
+
     // Move selection to adjacent task if any
     if (tasks.length === 0) {
       WBS.selectedTaskId = null;
@@ -268,6 +310,200 @@
 
     setDirty(true);
     recomputeAndRender();
+  }
+
+  // ── Copy / Cut / Paste (with full subtree) ──────────────────────────────
+  function updateClipboardButtons() {
+    const btnPaste = document.getElementById('btnWbsPaste');
+    if (btnPaste) {
+      btnPaste.disabled = !WBS.clipboard;
+    }
+  }
+
+  function clearClipboard() {
+    WBS.clipboard = null;
+    updateClipboardButtons();
+  }
+
+  function captureSubtreeToClipboard(mode) {
+    if (!ProjectStore.data) return;
+    if (WBS.selectedTaskId === null) {
+      showToast(window.PT.wbs_select_task, true);
+      return;
+    }
+    const tasks = ProjectStore.data.tasks || [];
+    const idx = findTaskIndex(WBS.selectedTaskId);
+    if (idx === -1) {
+      showToast(window.PT.wbs_select_task, true);
+      return;
+    }
+
+    const range = getSubtreeRange(tasks, idx);
+    const subtreeTasks = tasks.slice(range.start, range.end + 1).map((t) => ({ ...t }));
+    const internalLinks = (ProjectStore.data.task_links || [])
+      .filter((lk) => range.ids.has(lk.predecessor_id) && range.ids.has(lk.successor_id))
+      .map((lk) => ({ ...lk }));
+
+    WBS.clipboard = {
+      mode,
+      rootId: tasks[idx].id,
+      sourceIds: new Set(range.ids),
+      tasks: subtreeTasks,
+      links: internalLinks,
+    };
+    updateClipboardButtons();
+    renderWBS();
+
+    const childCount = subtreeTasks.length - 1;
+    const rootName = subtreeTasks[0].name || `#${idx + 1}`;
+    if (mode === 'copy') {
+      const msg = childCount > 0
+        ? window.PT.wbs_copied_subtree.replace('{name}', rootName).replace('{n}', childCount)
+        : window.PT.wbs_copied.replace('{name}', rootName);
+      showToast(msg);
+    } else {
+      const msg = childCount > 0
+        ? window.PT.wbs_cut_subtree.replace('{name}', rootName).replace('{n}', childCount)
+        : window.PT.wbs_cut_msg.replace('{name}', rootName);
+      showToast(msg);
+    }
+  }
+
+  function copySelectedTask() {
+    captureSubtreeToClipboard('copy');
+  }
+
+  function cutSelectedTask() {
+    captureSubtreeToClipboard('cut');
+  }
+
+  function getPasteInsertionPoint(tasks) {
+    let insertIdx = tasks.length;
+    let parentId = null;
+
+    const selIdx = findTaskIndex(WBS.selectedTaskId);
+    if (selIdx !== -1) {
+      const selTask = tasks[selIdx];
+      const selMeta = ProjectStore.schedule?.meta?.get(selTask.id);
+      if (selMeta && selMeta.isSummary) {
+        if (selTask.collapsed) {
+          const range = getSubtreeRange(tasks, selIdx);
+          insertIdx = range.end + 1;
+          parentId = selTask.parent_id;
+        } else {
+          insertIdx = selIdx + 1;
+          parentId = selTask.id;
+        }
+      } else {
+        insertIdx = selIdx + 1;
+        parentId = selTask.parent_id;
+      }
+    }
+    return { insertIdx, parentId, selIdx };
+  }
+
+  function pasteTask() {
+    if (!ProjectStore.data) return;
+    if (!WBS.clipboard || !WBS.clipboard.tasks || WBS.clipboard.tasks.length === 0) {
+      showToast(window.PT.wbs_clipboard_empty, true);
+      return;
+    }
+
+    const tasks = ProjectStore.data.tasks;
+    const clip = WBS.clipboard;
+
+    if (clip.mode === 'cut') {
+      const cutRootIdx = findTaskIndex(clip.rootId);
+      if (cutRootIdx === -1) {
+        clearClipboard();
+        showToast(window.PT.wbs_clipboard_empty, true);
+        return;
+      }
+      const cutRange = getSubtreeRange(tasks, cutRootIdx);
+      const { insertIdx, parentId, selIdx } = getPasteInsertionPoint(tasks);
+
+      // Disallow pasting a cut subtree onto itself or any of its descendants
+      if (selIdx !== -1 && cutRange.ids.has(tasks[selIdx].id)) {
+        showToast(window.PT.wbs_err_paste_self, true);
+        return;
+      }
+
+      const cutLen = cutRange.end - cutRange.start + 1;
+      const finalInsertIdx = cutRange.end < insertIdx ? insertIdx - cutLen : insertIdx;
+
+      // Build candidate task array to validate links before mutating
+      const candidateTasks = tasks.map((t) => ({ ...t }));
+      const movedBlock = candidateTasks.splice(cutRange.start, cutLen);
+      movedBlock[0].parent_id = parentId;
+      candidateTasks.splice(finalInsertIdx, 0, ...movedBlock);
+
+      const check = ProjectScheduler.validateLinks(candidateTasks, ProjectStore.data.task_links);
+      if (!check.ok) {
+        showToast(window.PT.wbs_err_paste_link, true);
+        return;
+      }
+
+      // Commit move
+      const realBlock = tasks.splice(cutRange.start, cutLen);
+      realBlock[0].parent_id = parentId;
+      tasks.splice(finalInsertIdx, 0, ...realBlock);
+
+      const pastedRootId = realBlock[0].id;
+      const rootName = realBlock[0].name || '';
+      const childCount = realBlock.length - 1;
+
+      WBS.selectedTaskId = pastedRootId;
+      clearClipboard();
+      setDirty(true);
+      recomputeAndRender();
+
+      const msg = childCount > 0
+        ? window.PT.wbs_pasted_subtree.replace('{name}', rootName).replace('{n}', childCount)
+        : window.PT.wbs_pasted.replace('{name}', rootName);
+      showToast(msg);
+      return;
+    }
+
+    // Copy mode: duplicate entire subtree with fresh IDs and remapped internal links
+    const { insertIdx, parentId } = getPasteInsertionPoint(tasks);
+    const idMap = new Map();
+    const newTasks = clip.tasks.map((src, i) => {
+      const freshId = ProjectStore.nextTempId();
+      idMap.set(src.id, freshId);
+      return {
+        ...src,
+        id: freshId,
+        parent_id: i === 0 ? parentId : idMap.get(src.parent_id),
+      };
+    });
+
+    const newLinks = clip.links
+      .filter((lk) => idMap.has(lk.predecessor_id) && idMap.has(lk.successor_id))
+      .map((lk) => ({
+        id: ProjectStore.nextTempId(),
+        predecessor_id: idMap.get(lk.predecessor_id),
+        successor_id: idMap.get(lk.successor_id),
+        type: lk.type,
+        lag_days: lk.lag_days,
+      }));
+
+    tasks.splice(insertIdx, 0, ...newTasks);
+    if (newLinks.length > 0) {
+      ProjectStore.data.task_links.push(...newLinks);
+    }
+
+    const pastedRootId = newTasks[0].id;
+    const rootName = newTasks[0].name || '';
+    const childCount = newTasks.length - 1;
+
+    WBS.selectedTaskId = pastedRootId;
+    setDirty(true);
+    recomputeAndRender();
+
+    const msg = childCount > 0
+      ? window.PT.wbs_pasted_subtree.replace('{name}', rootName).replace('{n}', childCount)
+      : window.PT.wbs_pasted.replace('{name}', rootName);
+    showToast(msg);
   }
 
   function indentSelectedTask() {
@@ -404,6 +640,7 @@
   function syncFromStore() {
     const saved = ProjectStore.data?.project?.export_settings?.wbs_phase || 'design';
     WBS.phase = saved === 'tracking' ? 'tracking' : 'design';
+    clearClipboard();
     updatePhaseButton();
   }
 
@@ -452,6 +689,9 @@
       if (isSummary) rowClasses.push('wbs-row--summary');
       if (isMs) rowClasses.push('wbs-row--milestone');
       if (isCrit && !isSummary) rowClasses.push('wbs-row--critical');
+      if (WBS.clipboard && WBS.clipboard.mode === 'cut' && WBS.clipboard.sourceIds.has(t.id)) {
+        rowClasses.push('wbs-row--cut');
+      }
 
       // Toggle button for summary, spacer for leaf
       const toggleHtml = isSummary
