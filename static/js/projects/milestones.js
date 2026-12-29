@@ -26,6 +26,31 @@
     return 'upcoming';
   }
 
+  // Measure rendered text width for collision-free milestone label staggering
+  let _measureCtx = null;
+  function measureTextWidth(text, font) {
+    const s = String(text ?? '');
+    if (!s) return 0;
+    try {
+      if (!_measureCtx && typeof document !== 'undefined') {
+        const canvas = document.createElement('canvas');
+        _measureCtx = canvas.getContext('2d');
+      }
+      if (_measureCtx) {
+        _measureCtx.font = font;
+        // Slight safety multiplier (1.06) to cover system/SVG font metric differences
+        return Math.ceil(_measureCtx.measureText(s).width * 1.06);
+      }
+    } catch (_) {
+      // Fallback below
+    }
+    let w = 0;
+    for (const ch of s) {
+      w += ch.charCodeAt(0) > 255 ? 13 : 7.5;
+    }
+    return Math.ceil(w);
+  }
+
   function renderMilestones() {
     const chartWrap = document.getElementById('milestoneSvgWrap');
     const tbody = document.getElementById('milestoneTbody');
@@ -76,13 +101,72 @@
     const maxIdx = Math.max(sched.projectFinishIdx, milestones[milestones.length - 1].res.effectiveFinishIdx) + 10;
     const spanDays = Math.max(15, maxIdx - minIdx);
 
-    const padX = 80;
-    const svgW = Math.max(920, Math.min(2600, spanDays * 10 + padX * 2));
-    const innerW = svgW - padX * 2;
-    const axisY = 170;
-    const svgH = 340;
+    // Pre-measure label widths so we can guarantee zero horizontal overlap & no edge clipping
+    const nameFont = '700 12px -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif';
+    const dateFont = '400 10.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    const labelMeta = milestones.map((m) => {
+      const dateText = formatDisplayDate(m.res.effectiveFinishStr);
+      const nameW = measureTextWidth(m.task.name, nameFont);
+      const dateW = measureTextWidth(dateText, dateFont);
+      const boxW = Math.max(nameW, dateW, 64);
+      return { dateText, halfW: boxW / 2 + 12 };
+    });
 
+    const maxHalfW = Math.max(...labelMeta.map((lm) => lm.halfW), 80);
+    const padX = Math.min(200, Math.max(80, Math.ceil(maxHalfW) + 12));
+    const svgW = Math.max(920, Math.min(2800, spanDays * 10 + padX * 2));
+    const innerW = svgW - padX * 2;
     const dayToX = (d) => padX + ((d - minIdx) / spanDays) * innerW;
+
+    // Assign alternating top/bottom sides & lowest non-overlapping vertical tier per side
+    const rightEdgeByLane = new Map(); // `${side}_${tier}` -> rightmost occupied x
+    let maxTopTier = 0;
+    let maxBottomTier = 0;
+
+    function findFreeTier(side, leftX) {
+      let tier = 0;
+      while (true) {
+        const key = `${side}_${tier}`;
+        const prevRight = rightEdgeByLane.get(key);
+        if (prevRight === undefined || leftX >= prevRight) {
+          return tier;
+        }
+        tier++;
+      }
+    }
+
+    const placements = milestones.map((m, i) => {
+      const cx = dayToX(m.res.effectiveFinishIdx);
+      const { dateText, halfW } = labelMeta[i];
+      const leftX = cx - halfW;
+      const rightX = cx + halfW;
+
+      const preferredSide = i % 2 === 0 ? 'T' : 'B';
+      const altSide = preferredSide === 'T' ? 'B' : 'T';
+      const prefTier = findFreeTier(preferredSide, leftX);
+      const altTier = findFreeTier(altSide, leftX);
+
+      // Prefer alternating above/below; switch side only if the opposite side is noticeably less crowded
+      let side = preferredSide;
+      let tier = prefTier;
+      if (altTier + 1 < prefTier) {
+        side = altSide;
+        tier = altTier;
+      }
+
+      rightEdgeByLane.set(`${side}_${tier}`, rightX);
+      if (side === 'T') maxTopTier = Math.max(maxTopTier, tier);
+      else maxBottomTier = Math.max(maxBottomTier, tier);
+
+      return { m, cx, side, tier, dateText };
+    });
+
+    const tierStep = 46;
+    const topBaseStem = 38;
+    const bottomBaseStem = 44; // Extra clearance below month tick labels (axisY + 20)
+    const axisY = Math.max(150, 34 + topBaseStem + maxTopTier * tierStep + 34);
+    const bottomSpace = Math.max(150, bottomBaseStem + maxBottomTier * tierStep + 46);
+    const svgH = axisY + bottomSpace;
 
     // Month ticks along the horizontal axis
     const monthTicks = [];
@@ -114,29 +198,11 @@
         `<text x="${tx}" y="18" text-anchor="middle" fill="#e05555" font-size="10" font-weight="700">TODAY</text>`;
     }
 
-    // Milestone nodes with alternating above/below callouts & tier staggering to avoid overlap
-    const nodesHtml = [];
-    const lastXBySlot = new Map(); // slotKey -> last x
-
-    milestones.forEach((m, i) => {
-      const cx = dayToX(m.res.effectiveFinishIdx);
-      const isTop = i % 2 === 0;
+    // Render milestone nodes using computed non-overlapping placements
+    const nodesHtml = placements.map(({ m, cx, side, tier, dateText }) => {
+      const isTop = side === 'T';
       const dir = isTop ? -1 : 1;
-
-      // Pick a vertical tier (0, 1, 2) that doesn't collide horizontally with recent labels
-      let tier = 0;
-      for (let t = 0; t < 3; t++) {
-        const key = `${isTop ? 'T' : 'B'}_${t}`;
-        const prevX = lastXBySlot.get(key);
-        if (prevX === undefined || cx - prevX > 130) {
-          tier = t;
-          break;
-        }
-        tier = (t + 1) % 3;
-      }
-      lastXBySlot.set(`${isTop ? 'T' : 'B'}_${tier}`, cx);
-
-      const stemLen = 36 + tier * 38;
+      const stemLen = (isTop ? topBaseStem : bottomBaseStem) + tier * tierStep;
       const labelY = axisY + dir * stemLen;
 
       // Color & fill based on status (Q12)
@@ -158,11 +224,10 @@
       }
 
       const r = 9;
-      const dateText = formatDisplayDate(m.res.effectiveFinishStr);
       const nameY = isTop ? labelY - 14 : labelY + 14;
       const dateY = isTop ? labelY - 2 : labelY + 26;
 
-      nodesHtml.push(
+      return (
         `<g class="ms-node">` +
           `<line x1="${cx}" y1="${axisY + dir * r}" x2="${cx}" y2="${labelY}" stroke="${stroke}" stroke-width="1.2" opacity="0.75"/>` +
           `<polygon points="${cx},${axisY - r} ${cx + r},${axisY} ${cx},${axisY + r} ${cx - r},${axisY}" fill="${fill}" stroke="${stroke}" stroke-width="2"/>` +
