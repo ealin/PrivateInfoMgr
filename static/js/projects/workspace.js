@@ -24,6 +24,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupExceptionsForm();
   setupUnsavedGuard();
   if (window.ProjectGantt) window.ProjectGantt.init();
+  if (window.ProjectMilestones) window.ProjectMilestones.init();
   if (window.ProjectCost) window.ProjectCost.init();
   if (window.ProjectWBS) window.ProjectWBS.init();
   if (window.ProjectExport) window.ProjectExport.init();
@@ -170,6 +171,7 @@ function renderAll() {
 
   renderExceptions();
   if (window.ProjectGantt) window.ProjectGantt.syncFromStore();
+  if (window.ProjectMilestones) window.ProjectMilestones.syncFromStore();
   if (window.ProjectWBS) {
     window.ProjectWBS.syncFromStore();
     window.ProjectWBS.recomputeAndRender();

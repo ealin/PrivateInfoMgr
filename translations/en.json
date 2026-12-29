@@ -476,6 +476,8 @@
   "projects.ms.summary_workdays": "Total Workdays",
   "projects.ms.summary_caldays": "Total Calendar Days",
   "projects.ms.unit_caldays": "days",
+  "projects.ms.scale": "Scale",
+  "projects.ms.fit_width": "Fit Width",
 
   "projects.res.title": "Resource Types & Rates",
   "projects.res.col_name": "Role Name",

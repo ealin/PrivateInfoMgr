@@ -228,12 +228,22 @@
     <!-- Tab 3: Milestones (P5) -->
     <section class="proj-tab-panel" id="panel-milestones" hidden>
       <div class="ms-card">
-        <div class="proj-panel-header">
+        <div class="proj-panel-header" style="flex-wrap:wrap;gap:10px">
           <h2 class="proj-panel-title">{{ t('projects.ms.chart_title') }}</h2>
-          <div class="ms-legend">
-            <span class="ms-legend-item"><span style="color:#4caf7d;font-size:15px">◆</span> {{ t('projects.ms.status_done') }}</span>
-            <span class="ms-legend-item"><span style="color:#5b8af5;font-size:15px">◇</span> {{ t('projects.ms.status_upcoming') }}</span>
-            <span class="ms-legend-item"><span style="color:#e05555;font-size:15px">◆</span> {{ t('projects.ms.status_delayed') }}</span>
+          <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+            <div style="display:flex;align-items:center;gap:6px">
+              <label class="gantt-zoom-wrap" style="margin:0">
+                <span>{{ t('projects.ms.scale') }}</span>
+                <input type="range" id="milestoneZoomSlider" min="30" max="250" step="5" value="100">
+              </label>
+              <span id="milestoneZoomVal" style="font-size:12px;color:var(--text2);min-width:38px;text-align:right">100%</span>
+              <button type="button" class="btn btn--ghost btn--sm" id="btnMilestoneFitWidth">{{ t('projects.ms.fit_width') }}</button>
+            </div>
+            <div class="ms-legend">
+              <span class="ms-legend-item"><span style="color:#4caf7d;font-size:15px">◆</span> {{ t('projects.ms.status_done') }}</span>
+              <span class="ms-legend-item"><span style="color:#5b8af5;font-size:15px">◇</span> {{ t('projects.ms.status_upcoming') }}</span>
+              <span class="ms-legend-item"><span style="color:#e05555;font-size:15px">◆</span> {{ t('projects.ms.status_delayed') }}</span>
+            </div>
           </div>
         </div>
         <div class="ms-summary-bar" id="milestoneSummaryBar"></div>

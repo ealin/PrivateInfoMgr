@@ -476,6 +476,8 @@
   "projects.ms.summary_workdays": "總工作天數",
   "projects.ms.summary_caldays": "總日曆天數",
   "projects.ms.unit_caldays": "日曆天",
+  "projects.ms.scale": "比例尺",
+  "projects.ms.fit_width": "符合視窗",
 
   "projects.res.title": "職能與費率設定",
   "projects.res.col_name": "職能名稱",

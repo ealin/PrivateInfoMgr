@@ -4,6 +4,67 @@
   'use strict';
 
   const MS_PER_DAY = 86400000;
+  const MS_STATE = {
+    scalePct: 100, // 30% ~ 250%
+    lastBaseSvgW: 920,
+  };
+
+  function clampScalePct(val) {
+    const n = parseInt(val, 10);
+    if (Number.isNaN(n)) return 100;
+    return Math.max(30, Math.min(250, n));
+  }
+
+  function updateScaleControlsUI() {
+    const slider = document.getElementById('milestoneZoomSlider');
+    const valEl = document.getElementById('milestoneZoomVal');
+    if (slider) slider.value = String(MS_STATE.scalePct);
+    if (valEl) valEl.textContent = `${MS_STATE.scalePct}%`;
+  }
+
+  function persistScaleToStore() {
+    if (ProjectStore.data && ProjectStore.data.project) {
+      if (!ProjectStore.data.project.export_settings) {
+        ProjectStore.data.project.export_settings = {};
+      }
+      ProjectStore.data.project.export_settings.milestone_scale_pct = MS_STATE.scalePct;
+      if (typeof setDirty === 'function') setDirty(true);
+    }
+  }
+
+  function initMilestones() {
+    const slider = document.getElementById('milestoneZoomSlider');
+    if (slider) {
+      slider.addEventListener('input', () => {
+        MS_STATE.scalePct = clampScalePct(slider.value);
+        updateScaleControlsUI();
+        persistScaleToStore();
+        renderMilestones();
+      });
+    }
+
+    const btnFit = document.getElementById('btnMilestoneFitWidth');
+    if (btnFit) {
+      btnFit.addEventListener('click', () => {
+        const chartWrap = document.getElementById('milestoneSvgWrap');
+        if (!chartWrap || !MS_STATE.lastBaseSvgW) return;
+        const availW = Math.max(480, (chartWrap.clientWidth || 920) - 16);
+        const pct = clampScalePct(Math.round((availW / MS_STATE.lastBaseSvgW) * 100));
+        MS_STATE.scalePct = pct;
+        updateScaleControlsUI();
+        persistScaleToStore();
+        renderMilestones();
+      });
+    }
+
+    updateScaleControlsUI();
+  }
+
+  function syncFromStore() {
+    const saved = ProjectStore.data?.project?.export_settings?.milestone_scale_pct;
+    MS_STATE.scalePct = saved !== undefined ? clampScalePct(saved) : 100;
+    updateScaleControlsUI();
+  }
 
   function escSvg(str) {
     return String(str ?? '')
@@ -114,7 +175,9 @@
 
     const maxHalfW = Math.max(...labelMeta.map((lm) => lm.halfW), 80);
     const padX = Math.min(200, Math.max(80, Math.ceil(maxHalfW) + 12));
-    const svgW = Math.max(920, Math.min(2800, spanDays * 10 + padX * 2));
+    const baseSvgW = Math.max(920, Math.min(2800, spanDays * 10 + padX * 2));
+    MS_STATE.lastBaseSvgW = baseSvgW;
+    const svgW = Math.max(padX * 2 + 220, Math.round(baseSvgW * (MS_STATE.scalePct / 100)));
     const innerW = svgW - padX * 2;
     const dayToX = (d) => padX + ((d - minIdx) / spanDays) * innerW;
 
@@ -267,6 +330,8 @@
   }
 
   window.ProjectMilestones = {
+    init: initMilestones,
+    syncFromStore,
     render: renderMilestones,
   };
 })();
