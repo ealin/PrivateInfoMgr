@@ -1040,10 +1040,11 @@ def build_pdf_bytes(payload: dict[str, Any]) -> bytes:
         ms_tasks = [t for t in all_tasks if t.get('is_milestone') and not t.get('isSummary')]
         ms_tasks.sort(key=lambda x: (x.get('effectiveFinishStr') or x.get('plannedFinishStr') or '', x.get('rowNum', 0)))
 
-        # Dedicated Milestone Timeline Chart page
+        # Dedicated Milestone Timeline Chart page(s) using current milestone scale setting
+        ms_scale_pct = int(cfg.get('milestone_scale_pct', 100) or 100)
         _draw_pdf_milestone_chart(
             c, start_page, draw_section_heading, L, lang, proj, ms_tasks, summary,
-            margin, top_y, bot_y, usable_w,
+            margin, top_y, bot_y, usable_w, scale_pct=ms_scale_pct,
         )
 
         # Milestone Detail Table
@@ -1482,73 +1483,70 @@ def _draw_pdf_gantt(
 
 def _draw_pdf_milestone_chart(
     c, start_page, draw_section_heading, L, lang, proj, ms_tasks, summary,
-    margin, top_y, bot_y, usable_w,
+    margin, top_y, bot_y, usable_w, scale_pct: int = 100,
 ) -> None:
-    """Draw a dedicated full-page vector Project Milestone Timeline chart."""
-    y = start_page(L['sec_ms_chart'])
-    y = draw_section_heading(y, L['sec_ms_chart'])
+    """Draw dedicated vector Project Milestone Timeline chart page(s) respecting milestone_scale_pct."""
+    scale_pct = max(30, min(250, int(scale_pct or 100)))
+    scale_label = '比例尺' if lang == 'zh_TW' else 'Scale'
 
     p_start = _parse_iso(summary.get('projectStartStr') or proj.get('start_date', '')) or date.today()
     p_end = _parse_iso(summary.get('projectFinishStr') or '') or p_start
     work_days = int(summary.get('totalDuration', 0) or 0)
     cal_days = max(1, (p_end - p_start).days + 1) if (summary.get('projectFinishStr')) else 0
-
-    # Summary bar (Period, Total Workdays, Total Calendar Days)
-    bar_h = 24
-    c.setFillColor(colors.HexColor('#F8FAFC'))
-    c.setStrokeColor(colors.HexColor('#CBD5E1'))
-    c.setLineWidth(0.7)
-    c.roundRect(margin, y - bar_h, usable_w, bar_h, 4, fill=1, stroke=1)
-    c.setFont(_FONT_NAME, 9)
-    c.setFillColor(colors.HexColor('#1E293B'))
     period_str = f"{_fmt_date(p_start.strftime('%Y-%m-%d'), lang)} ~ {_fmt_date(p_end.strftime('%Y-%m-%d'), lang)}"
-    sum_text = (
-        f"{L['ms_period']}：{period_str}    |    "
-        f"{L['ms_workdays']}：{work_days} {L['unit_workdays']}    |    "
-        f"{L['ms_caldays']}：{cal_days} {L['unit_caldays']}"
-    )
-    c.drawString(margin + 10, y - 16, sum_text)
 
-    # Legend on the right inside/below summary bar
-    y -= (bar_h + 12)
-    lx = margin + 4
-    c.setFont(_FONT_NAME, 8)
-    legend_items = [
-        ('#16A34A', '#16A34A', L['status_done']),
-        ('#FFFFFF', '#2563EB', L['status_upcoming']),
-        ('#DC2626', '#DC2626', f"{L['status_delayed']} / {L['status_overdue']}"),
-    ]
-    for fill_hex, stroke_hex, txt in legend_items:
-        c.setFillColor(colors.HexColor(fill_hex))
-        c.setStrokeColor(colors.HexColor(stroke_hex))
-        c.setLineWidth(1.2)
-        p = c.beginPath()
-        p.moveTo(lx + 4.5, y + 6)
-        p.lineTo(lx + 9, y + 1.5)
-        p.lineTo(lx + 4.5, y - 3)
-        p.lineTo(lx, y + 1.5)
-        p.close()
-        c.drawPath(p, fill=1, stroke=1)
-        c.setFillColor(colors.HexColor('#334155'))
-        c.drawString(lx + 13, y - 1, txt)
-        lx += c.stringWidth(txt, _FONT_NAME, 8) + 32
+    def draw_header_and_legend(page_suffix: str = '') -> float:
+        title = f"{L['sec_ms_chart']}{page_suffix}"
+        y = start_page(title)
+        y = draw_section_heading(y, title)
+
+        # Summary bar (Period, Total Workdays, Total Calendar Days, Scale)
+        bar_h = 24
+        c.setFillColor(colors.HexColor('#F8FAFC'))
+        c.setStrokeColor(colors.HexColor('#CBD5E1'))
+        c.setLineWidth(0.7)
+        c.roundRect(margin, y - bar_h, usable_w, bar_h, 4, fill=1, stroke=1)
+        c.setFont(_FONT_NAME, 9)
+        c.setFillColor(colors.HexColor('#1E293B'))
+        sum_text = (
+            f"{L['ms_period']}：{period_str}    |    "
+            f"{L['ms_workdays']}：{work_days} {L['unit_workdays']}    |    "
+            f"{L['ms_caldays']}：{cal_days} {L['unit_caldays']}    |    "
+            f"{scale_label}：{scale_pct}%"
+        )
+        c.drawString(margin + 10, y - 16, sum_text)
+
+        # Legend
+        y -= (bar_h + 12)
+        lx = margin + 4
+        c.setFont(_FONT_NAME, 8)
+        legend_items = [
+            ('#16A34A', '#16A34A', L['status_done']),
+            ('#FFFFFF', '#2563EB', L['status_upcoming']),
+            ('#DC2626', '#DC2626', f"{L['status_delayed']} / {L['status_overdue']}"),
+        ]
+        for fill_hex, stroke_hex, txt in legend_items:
+            c.setFillColor(colors.HexColor(fill_hex))
+            c.setStrokeColor(colors.HexColor(stroke_hex))
+            c.setLineWidth(1.2)
+            p = c.beginPath()
+            p.moveTo(lx + 4.5, y + 6)
+            p.lineTo(lx + 9, y + 1.5)
+            p.lineTo(lx + 4.5, y - 3)
+            p.lineTo(lx, y + 1.5)
+            p.close()
+            c.drawPath(p, fill=1, stroke=1)
+            c.setFillColor(colors.HexColor('#334155'))
+            c.drawString(lx + 13, y - 1, txt)
+            lx += c.stringWidth(txt, _FONT_NAME, 8) + 32
+        return y
 
     if not ms_tasks:
+        y = draw_header_and_legend()
         c.setFont(_FONT_NAME, 10)
         c.setFillColor(colors.HexColor('#64748B'))
         c.drawCentredString(margin + usable_w / 2, (y + bot_y) / 2, L['no_data'])
         return
-
-    # Chart frame
-    chart_top = y - 14
-    chart_bot = bot_y + 10
-    chart_h = max(180, chart_top - chart_bot)
-    axis_y = chart_bot + chart_h / 2
-
-    c.setFillColor(colors.white)
-    c.setStrokeColor(colors.HexColor('#E2E8F0'))
-    c.setLineWidth(0.7)
-    c.roundRect(margin, chart_bot, usable_w, chart_h, 4, fill=1, stroke=1)
 
     # Compute date bounds
     ms_dates = []
@@ -1560,119 +1558,215 @@ def _draw_pdf_milestone_chart(
     max_d = max(p_end, max(ms_dates)) + timedelta(days=6)
     span_days = max(14, (max_d - min_d).days)
 
-    pad_x = 64
-    axis_x1 = margin + pad_x
-    axis_x2 = margin + usable_w - pad_x
-    axis_w = max(100, axis_x2 - axis_x1)
+    pad_x = 68.0
+    page_axis_w = max(120.0, usable_w - 2 * pad_x)
+    total_axis_w = page_axis_w * (scale_pct / 100.0)
+    num_pages = 1 if scale_pct <= 100 else max(1, math.ceil(total_axis_w / page_axis_w))
 
-    def day_to_x(d: date) -> float:
-        return axis_x1 + ((d - min_d).days / span_days) * axis_w
+    def day_to_vx(d: date) -> float:
+        """Virtual X in [0, total_axis_w]."""
+        return ((d - min_d).days / span_days) * total_axis_w
 
-    # Horizontal axis line
-    c.setStrokeColor(colors.HexColor('#334155'))
-    c.setLineWidth(2)
-    c.line(axis_x1 - 12, axis_y, axis_x2 + 12, axis_y)
+    # Pre-compute global non-overlapping vertical tier placement using exact string widths
+    right_edge_by_lane: dict[str, float] = {}
+    max_top_tier = 0
+    max_bot_tier = 0
 
-    # Month ticks
+    def find_free_tier(side: str, left_x: float) -> int:
+        tier = 0
+        while True:
+            key = f"{side}_{tier}"
+            prev_r = right_edge_by_lane.get(key)
+            if prev_r is None or left_x >= prev_r:
+                return tier
+            tier += 1
+
+    placements = []
+    for idx, (t, d) in enumerate(zip(ms_tasks, ms_dates)):
+        vx = day_to_vx(d)
+        name_txt = _truncate_text(c, t.get('name', ''), 160, 8.5)
+        date_txt = _fmt_date(d.strftime('%Y-%m-%d'), lang)
+        name_w = c.stringWidth(name_txt, _FONT_BOLD, 8.5)
+        date_w = c.stringWidth(date_txt, _FONT_NAME, 7.5)
+        half_w = max(name_w, date_w, 48.0) / 2.0 + 8.0
+        left_x = vx - half_w
+        right_x = vx + half_w
+
+        pref_side = 'T' if (idx % 2 == 0) else 'B'
+        alt_side = 'B' if pref_side == 'T' else 'T'
+        pref_tier = find_free_tier(pref_side, left_x)
+        alt_tier = find_free_tier(alt_side, left_x)
+
+        if alt_tier + 1 < pref_tier:
+            side, tier = alt_side, alt_tier
+        else:
+            side, tier = pref_side, pref_tier
+
+        right_edge_by_lane[f"{side}_{tier}"] = right_x
+        if side == 'T':
+            max_top_tier = max(max_top_tier, tier)
+        else:
+            max_bot_tier = max(max_bot_tier, tier)
+
+        placements.append({
+            'task': t,
+            'date': d,
+            'vx': vx,
+            'side': side,
+            'tier': tier,
+            'name_txt': name_txt,
+            'date_txt': date_txt,
+        })
+
+    # Pre-compute month ticks
+    month_dates = []
     cur_y, cur_m = min_d.year, min_d.month
     for _ in range(120):
         md = date(cur_y, cur_m, 1)
         if md > max_d:
             break
         if md >= min_d:
-            mx = day_to_x(md)
-            c.setStrokeColor(colors.HexColor('#94A3B8'))
-            c.setLineWidth(0.8)
-            c.line(mx, axis_y - 5, mx, axis_y + 5)
-            c.setFont(_FONT_NAME, 7.5)
-            c.setFillColor(colors.HexColor('#64748B'))
-            c.drawCentredString(mx, axis_y - 15, f"{cur_y}/{cur_m:02d}")
+            month_dates.append(md)
         cur_m += 1
         if cur_m > 12:
             cur_m = 1
             cur_y += 1
 
-    # Today marker
     today_d = date.today()
-    if min_d <= today_d <= max_d:
-        tx = day_to_x(today_d)
+    today_vx = day_to_vx(today_d) if (min_d <= today_d <= max_d) else None
+
+    for p_idx in range(num_pages):
+        suffix = f" ({p_idx + 1}/{num_pages})" if num_pages > 1 else ''
+        y = draw_header_and_legend(suffix)
+
+        chart_top = y - 14
+        chart_bot = bot_y + 10
+        chart_h = max(180.0, chart_top - chart_bot)
+        axis_y = chart_bot + chart_h / 2.0
+
+        # Chart frame
+        c.setFillColor(colors.white)
+        c.setStrokeColor(colors.HexColor('#E2E8F0'))
+        c.setLineWidth(0.7)
+        c.roundRect(margin, chart_bot, usable_w, chart_h, 4, fill=1, stroke=1)
+
+        if num_pages == 1:
+            slice_x0 = 0.0
+            slice_x1 = total_axis_w
+            origin_x = margin + (usable_w - total_axis_w) / 2.0
+        else:
+            slice_x0 = p_idx * page_axis_w
+            slice_x1 = min(total_axis_w, (p_idx + 1) * page_axis_w)
+            origin_x = margin + pad_x
+
+        def vx_to_px(vx: float) -> float:
+            return origin_x + (vx - slice_x0)
+
+        # Dynamic vertical tier spacing so all tiers fit inside chart_h
+        max_tiers_side = max(max_top_tier, max_bot_tier, 1)
+        avail_half = max(60.0, (chart_h / 2.0) - 56.0)
+        tier_step = min(38.0, max(22.0, avail_half / max(1, max_tiers_side)))
+
+        # Clip to chart frame so labels/ticks never bleed outside
         c.saveState()
-        c.setStrokeColor(colors.HexColor('#DC2626'))
-        c.setLineWidth(1)
-        c.setDash(3, 3)
-        c.line(tx, chart_bot + 10, tx, chart_top - 16)
+        clip_p = c.beginPath()
+        clip_p.rect(margin + 1, chart_bot + 1, usable_w - 2, chart_h - 2)
+        c.clipPath(clip_p, stroke=0, fill=0)
+
+        # Horizontal axis line
+        ax_l = vx_to_px(slice_x0) - (12 if p_idx == 0 else 0)
+        ax_r = vx_to_px(slice_x1) + (12 if p_idx == num_pages - 1 else 0)
+        c.setStrokeColor(colors.HexColor('#334155'))
+        c.setLineWidth(2)
+        c.line(ax_l, axis_y, ax_r, axis_y)
+
+        # Month ticks within this page slice
+        for md in month_dates:
+            mvx = day_to_vx(md)
+            if mvx < slice_x0 - 20 or mvx > slice_x1 + 20:
+                continue
+            mx = vx_to_px(mvx)
+            c.setStrokeColor(colors.HexColor('#94A3B8'))
+            c.setLineWidth(0.8)
+            c.line(mx, axis_y - 5, mx, axis_y + 5)
+            c.setFont(_FONT_NAME, 7.5)
+            c.setFillColor(colors.HexColor('#64748B'))
+            c.drawCentredString(mx, axis_y - 15, f"{md.year}/{md.month:02d}")
+
+        # Today marker if inside this page slice
+        if today_vx is not None and (slice_x0 - 10 <= today_vx <= slice_x1 + 10):
+            tx = vx_to_px(today_vx)
+            c.saveState()
+            c.setStrokeColor(colors.HexColor('#DC2626'))
+            c.setLineWidth(1)
+            c.setDash(3, 3)
+            c.line(tx, chart_bot + 10, tx, chart_top - 16)
+            c.restoreState()
+            c.setFont(_FONT_BOLD, 7.5)
+            c.setFillColor(colors.HexColor('#DC2626'))
+            c.drawCentredString(tx, chart_top - 12, 'TODAY')
+
+        # Plot milestones belonging to this page slice
+        for pl in placements:
+            vx = pl['vx']
+            in_slice = (
+                (slice_x0 <= vx <= slice_x1) if p_idx == num_pages - 1
+                else (slice_x0 <= vx < slice_x1)
+            )
+            if not in_slice:
+                continue
+
+            cx = vx_to_px(vx)
+            is_top = pl['side'] == 'T'
+            direction = 1 if is_top else -1  # ReportLab Y increases upward
+            base_stem = 28.0 if is_top else 34.0
+            stem_len = base_stem + pl['tier'] * tier_step
+            tip_y = axis_y + direction * stem_len
+
+            t = pl['task']
+            is_delayed = bool(t.get('isDelayed'))
+            is_overdue = bool(t.get('isOverdue'))
+            is_done = float(t.get('percentComplete', 0) or 0) >= 100
+            if is_delayed:
+                fill_c, stroke_c, txt_c = '#DC2626', '#DC2626', '#B91C1C'
+            elif is_done:
+                fill_c, stroke_c, txt_c = '#16A34A', '#16A34A', '#15803D'
+            elif is_overdue:
+                fill_c, stroke_c, txt_c = '#FFFFFF', '#DC2626', '#B91C1C'
+            else:
+                fill_c, stroke_c, txt_c = '#FFFFFF', '#2563EB', '#1E293B'
+
+            r_sz = 6.5
+            # Stem
+            c.setStrokeColor(colors.HexColor(stroke_c))
+            c.setLineWidth(1)
+            c.line(cx, axis_y + direction * r_sz, cx, tip_y)
+
+            # Diamond node
+            c.setFillColor(colors.HexColor(fill_c))
+            c.setStrokeColor(colors.HexColor(stroke_c))
+            c.setLineWidth(1.6)
+            p = c.beginPath()
+            p.moveTo(cx, axis_y + r_sz)
+            p.lineTo(cx + r_sz, axis_y)
+            p.lineTo(cx, axis_y - r_sz)
+            p.lineTo(cx - r_sz, axis_y)
+            p.close()
+            c.drawPath(p, fill=1, stroke=1)
+
+            # Label & Date
+            if is_top:
+                name_y = tip_y + 12
+                date_y = tip_y + 2
+            else:
+                name_y = tip_y - 10
+                date_y = tip_y - 20
+
+            c.setFont(_FONT_BOLD, 8.5)
+            c.setFillColor(colors.HexColor(txt_c))
+            c.drawCentredString(cx, name_y, pl['name_txt'])
+            c.setFont(_FONT_NAME, 7.5)
+            c.setFillColor(colors.HexColor('#64748B'))
+            c.drawCentredString(cx, date_y, pl['date_txt'])
+
         c.restoreState()
-        c.setFont(_FONT_BOLD, 7.5)
-        c.setFillColor(colors.HexColor('#DC2626'))
-        c.drawCentredString(tx, chart_top - 12, 'TODAY')
-
-    # Plot milestones with alternating above/below callouts & 4-tier anti-overlap staggering
-    max_half_h = (chart_h / 2) - 34
-    tier_step = min(36, max(24, max_half_h / 4))
-    last_x_by_slot: dict[str, float] = {}
-
-    for idx, (t, d) in enumerate(zip(ms_tasks, ms_dates)):
-        cx = day_to_x(d)
-        is_top = (idx % 2 == 0)
-        direction = 1 if is_top else -1  # ReportLab Y increases upward!
-
-        chosen_tier = 0
-        for tier in range(4):
-            key = f"{'T' if is_top else 'B'}_{tier}"
-            prev_x = last_x_by_slot.get(key)
-            if prev_x is None or (cx - prev_x) > 105:
-                chosen_tier = tier
-                break
-            chosen_tier = (tier + 1) % 4
-        last_x_by_slot[f"{'T' if is_top else 'B'}_{chosen_tier}"] = cx
-
-        stem_len = 28 + chosen_tier * tier_step
-        tip_y = axis_y + direction * stem_len
-
-        # Status colors
-        is_delayed = bool(t.get('isDelayed'))
-        is_overdue = bool(t.get('isOverdue'))
-        is_done = float(t.get('percentComplete', 0) or 0) >= 100
-        if is_delayed:
-            fill_c, stroke_c, txt_c = '#DC2626', '#DC2626', '#B91C1C'
-        elif is_done:
-            fill_c, stroke_c, txt_c = '#16A34A', '#16A34A', '#15803D'
-        elif is_overdue:
-            fill_c, stroke_c, txt_c = '#FFFFFF', '#DC2626', '#B91C1C'
-        else:
-            fill_c, stroke_c, txt_c = '#FFFFFF', '#2563EB', '#1E293B'
-
-        r_sz = 6.5
-        # Stem
-        c.setStrokeColor(colors.HexColor(stroke_c))
-        c.setLineWidth(1)
-        c.line(cx, axis_y + direction * r_sz, cx, tip_y)
-
-        # Diamond node
-        c.setFillColor(colors.HexColor(fill_c))
-        c.setStrokeColor(colors.HexColor(stroke_c))
-        c.setLineWidth(1.6)
-        p = c.beginPath()
-        p.moveTo(cx, axis_y + r_sz)
-        p.lineTo(cx + r_sz, axis_y)
-        p.lineTo(cx, axis_y - r_sz)
-        p.lineTo(cx - r_sz, axis_y)
-        p.close()
-        c.drawPath(p, fill=1, stroke=1)
-
-        # Label & Date
-        name_txt = _truncate_text(c, t.get('name', ''), 125, 8.5)
-        date_txt = _fmt_date(d.strftime('%Y-%m-%d'), lang)
-        if is_top:
-            name_y = tip_y + 12
-            date_y = tip_y + 2
-        else:
-            name_y = tip_y - 10
-            date_y = tip_y - 20
-
-        c.setFont(_FONT_BOLD, 8.5)
-        c.setFillColor(colors.HexColor(txt_c))
-        c.drawCentredString(cx, name_y, name_txt)
-        c.setFont(_FONT_NAME, 7.5)
-        c.setFillColor(colors.HexColor('#64748B'))
-        c.drawCentredString(cx, date_y, date_txt)
