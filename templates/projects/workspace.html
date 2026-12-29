@@ -9,7 +9,9 @@
     <div class="proj-topbar-left">
       <a href="{{ url_for('projects.index') }}" class="btn btn--ghost btn--sm" id="btnBackToList" style="text-decoration:none">{{ t('projects.ws.back_list') }}</a>
       <div class="proj-title-wrap">
-        <span class="proj-title" id="wsProjectTitle">{{ project_name }}</span>
+        <div class="proj-title-marquee-wrap" id="wsProjectTitleWrap">
+          <span class="proj-title" id="wsProjectTitle" title="{{ project_name }}">{{ project_name }}</span>
+        </div>
         <span class="dirty-badge" id="wsDirtyBadge" hidden>● {{ t('projects.ws.unsaved') }}</span>
       </div>
     </div>

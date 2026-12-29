@@ -20,6 +20,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   setupTabs();
   setupToolbar();
+  setupTitleMarqueeObserver();
   setupInfoForm();
   setupExceptionsForm();
   setupUnsavedGuard();
@@ -82,6 +83,35 @@ function setDirty(dirty) {
     const pname = ProjectStore.data?.project?.name;
     document.title = pname ? `${pname} — ${baseDocTitle.split('—').pop().trim()}` : baseDocTitle;
   }
+  updateProjectTitleMarquee();
+}
+
+function updateProjectTitleMarquee() {
+  const wrap = document.getElementById('wsProjectTitleWrap');
+  const titleEl = document.getElementById('wsProjectTitle');
+  if (!wrap || !titleEl) return;
+
+  titleEl.classList.remove('proj-title--marquee');
+  const overflow = titleEl.scrollWidth - wrap.clientWidth;
+  if (overflow > 2) {
+    const dur = Math.max(4.5, (overflow / 35) * 2.4 + 2.0);
+    titleEl.style.setProperty('--title-marquee-shift', `-${overflow + 12}px`);
+    titleEl.style.setProperty('--title-marquee-dur', `${dur.toFixed(2)}s`);
+    titleEl.classList.add('proj-title--marquee');
+  } else {
+    titleEl.style.removeProperty('--title-marquee-shift');
+    titleEl.style.removeProperty('--title-marquee-dur');
+  }
+}
+
+function setupTitleMarqueeObserver() {
+  const topbar = document.querySelector('.proj-topbar');
+  if (topbar && typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(() => updateProjectTitleMarquee());
+    ro.observe(topbar);
+  }
+  window.addEventListener('resize', updateProjectTitleMarquee);
+  requestAnimationFrame(updateProjectTitleMarquee);
 }
 
 function setupUnsavedGuard() {
@@ -157,7 +187,10 @@ function renderAll() {
   if (!ProjectStore.data) return;
   const p = ProjectStore.data.project;
 
-  document.getElementById('wsProjectTitle').textContent = p.name;
+  const titleEl = document.getElementById('wsProjectTitle');
+  titleEl.textContent = p.name;
+  titleEl.title = p.name;
+  updateProjectTitleMarquee();
   document.getElementById('infoName').value = p.name || '';
   document.getElementById('infoStartDate').value = p.start_date || '';
   document.getElementById('infoCurrency').value = p.currency || 'USD';
@@ -194,7 +227,10 @@ function setupInfoForm() {
   nameEl.addEventListener('input', () => {
     if (!ProjectStore.data) return;
     ProjectStore.data.project.name = nameEl.value;
-    document.getElementById('wsProjectTitle').textContent = nameEl.value.trim() || '—';
+    const titleEl = document.getElementById('wsProjectTitle');
+    titleEl.textContent = nameEl.value.trim() || '—';
+    titleEl.title = nameEl.value.trim();
+    updateProjectTitleMarquee();
     setDirty(true);
   });
 
