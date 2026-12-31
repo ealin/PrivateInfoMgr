@@ -3,6 +3,8 @@
 (function () {
   'use strict';
 
+  let pendingPdfExport = null; // { kind, payload }
+
   function initExport() {
     const btnSettings = document.getElementById('btnExportSettings');
     const btnGanttImg = document.getElementById('btnExportGanttImg');
@@ -58,6 +60,37 @@
     if (fitSel) fitSel.addEventListener('change', syncModalConditionalFields);
     const rangeSel = document.getElementById('expDateRangeMode');
     if (rangeSel) rangeSel.addEventListener('change', syncModalConditionalFields);
+
+    // PDF Cost Choice Modal controls (direct click handler preserves browser user gesture -> no popup block!)
+    const modalCost = document.getElementById('modalPdfCostChoice');
+    const btnCostClose = document.getElementById('btnPdfCostClose');
+    const btnCostFull = document.getElementById('btnPdfCostFull');
+    const btnCostExclude = document.getElementById('btnPdfCostExclude');
+
+    const closeCostModal = () => {
+      pendingPdfExport = null;
+      if (modalCost) modalCost.setAttribute('hidden', '');
+    };
+    if (btnCostClose) btnCostClose.addEventListener('click', closeCostModal);
+    if (modalCost) {
+      modalCost.addEventListener('click', (e) => {
+        if (e.target === modalCost) closeCostModal();
+      });
+    }
+    if (btnCostFull) {
+      btnCostFull.addEventListener('click', () => {
+        const req = pendingPdfExport;
+        closeCostModal();
+        if (req) executeExport(req.kind, req.payload, true);
+      });
+    }
+    if (btnCostExclude) {
+      btnCostExclude.addEventListener('click', () => {
+        const req = pendingPdfExport;
+        closeCostModal();
+        if (req) executeExport(req.kind, req.payload, false);
+      });
+    }
   }
 
   function syncModalConditionalFields() {
@@ -222,20 +255,37 @@
 
     const payload = buildExportPayload();
 
-    // Ask whether to include cost information when exporting/previewing PDF
+    // Ask whether to include cost information via custom modal ("完整" / "不含費用").
+    // Using a custom modal also guarantees a fresh synchronous user click gesture
+    // when opening the PDF preview tab, preventing Chrome popup blocking on first click.
     if (kind === 'pdf' || kind === 'pdf_preview' || kind === 'all') {
-      payload.include_cost = confirm(window.PT.exp_include_cost_prompt);
+      const modalCost = document.getElementById('modalPdfCostChoice');
+      if (modalCost) {
+        pendingPdfExport = { kind, payload };
+        modalCost.removeAttribute('hidden');
+        const btnFull = document.getElementById('btnPdfCostFull');
+        if (btnFull) btnFull.focus();
+        return;
+      }
+      executeExport(kind, payload, true);
+      return;
     }
 
-    // For PDF preview: submit a real POST form into a newly opened tab so Chrome renders
-    // the PDF inline with its native viewer instead of downloading a blob URL.
+    executeExport(kind, payload, true);
+  }
+
+  async function executeExport(kind, payload, includeCost) {
+    if (kind === 'pdf' || kind === 'pdf_preview' || kind === 'all') {
+      payload.include_cost = !!includeCost;
+    }
+
+    // For PDF preview: submit a real POST form directly to target="_blank" synchronously
+    // inside the user click handler so Chrome opens the inline PDF tab without popup blocking.
     if (kind === 'pdf_preview') {
-      const winName = 'proj_pdf_preview_' + Date.now();
-      window.open('', winName);
       const form = document.createElement('form');
       form.method = 'POST';
       form.action = '/projects/api/export/pdf?preview=1';
-      form.target = winName;
+      form.target = '_blank';
       form.style.display = 'none';
       const input = document.createElement('input');
       input.type = 'hidden';

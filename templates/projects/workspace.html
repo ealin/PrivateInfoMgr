@@ -601,6 +601,21 @@
     </div>
   </div>
 </div>
+
+<!-- PDF Cost Inclusion Choice Modal -->
+<div class="modal-backdrop" id="modalPdfCostChoice" hidden>
+  <div class="modal-card" style="max-width:440px">
+    <div class="modal-header">
+      <h2 class="modal-title">{{ t('projects.exp.cost_modal_title') }}</h2>
+      <button type="button" class="modal-close" id="btnPdfCostClose">&times;</button>
+    </div>
+    <p style="margin:12px 0 20px;line-height:1.6;color:var(--text2);white-space:pre-line">{{ t('projects.exp.include_cost_prompt') }}</p>
+    <div class="form-actions">
+      <button type="button" class="btn btn--ghost" id="btnPdfCostExclude">{{ t('projects.exp.btn_no_cost') }}</button>
+      <button type="button" class="btn btn--primary" id="btnPdfCostFull">{{ t('projects.exp.btn_full') }}</button>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
