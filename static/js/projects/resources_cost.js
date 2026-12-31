@@ -18,6 +18,20 @@
       btnAddNre.addEventListener('click', handleAddNreCost);
     }
 
+    const nreNewAmt = document.getElementById('nreNewAmount');
+    if (nreNewAmt) {
+      nreNewAmt.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const val = evaluateAmountExpr(nreNewAmt.value);
+          if (!isNaN(val) && val >= 0) {
+            nreNewAmt.value = String(val);
+          }
+          handleAddNreCost();
+        }
+      });
+    }
+
     const chkNre = document.getElementById('chkIncludeNre');
     if (chkNre) {
       chkNre.addEventListener('change', () => {
@@ -342,6 +356,106 @@
     renderCostPanel();
   }
 
+  // ── Safe Arithmetic Formula Evaluator (e.g. "5000", "=1000*5 + 300") ───
+  function evaluateAmountExpr(raw) {
+    let s = String(raw ?? '').trim();
+    if (!s) return NaN;
+    // Normalize common full-width characters from CJK IME
+    s = s
+      .replace(/＝/g, '=')
+      .replace(/＋/g, '+')
+      .replace(/－/g, '-')
+      .replace(/[×＊]/g, '*')
+      .replace(/[÷／]/g, '/')
+      .replace(/（/g, '(')
+      .replace(/）/g, ')')
+      .replace(/,/g, '');
+    if (s.startsWith('=')) {
+      s = s.slice(1).trim();
+    }
+    if (!s) return NaN;
+
+    // Tokenize numbers and operators (+ - * / ( ))
+    const tokens = [];
+    let i = 0;
+    while (i < s.length) {
+      const ch = s[i];
+      if (/\s/.test(ch)) {
+        i++;
+        continue;
+      }
+      if ('+-*/()'.includes(ch)) {
+        tokens.push({ type: 'op', val: ch });
+        i++;
+        continue;
+      }
+      if (/[0-9.]/.test(ch)) {
+        let numStr = '';
+        let dots = 0;
+        while (i < s.length && /[0-9.]/.test(s[i])) {
+          if (s[i] === '.') dots++;
+          numStr += s[i++];
+        }
+        if (dots > 1 || numStr === '.') return NaN;
+        tokens.push({ type: 'num', val: parseFloat(numStr) });
+        continue;
+      }
+      return NaN; // Disallowed character
+    }
+    if (tokens.length === 0) return NaN;
+
+    let pos = 0;
+    function peek() { return tokens[pos] || null; }
+    function consume() { return tokens[pos++]; }
+
+    function parseExpr() {
+      let left = parseTerm();
+      while (peek() && peek().type === 'op' && (peek().val === '+' || peek().val === '-')) {
+        const op = consume().val;
+        const right = parseTerm();
+        left = op === '+' ? left + right : left - right;
+      }
+      return left;
+    }
+
+    function parseTerm() {
+      let left = parseFactor();
+      while (peek() && peek().type === 'op' && (peek().val === '*' || peek().val === '/')) {
+        const op = consume().val;
+        const right = parseFactor();
+        if (op === '/' && right === 0) return NaN;
+        left = op === '*' ? left * right : left / right;
+      }
+      return left;
+    }
+
+    function parseFactor() {
+      const tok = peek();
+      if (!tok) return NaN;
+      if (tok.type === 'op' && (tok.val === '+' || tok.val === '-')) {
+        consume();
+        const v = parseFactor();
+        return tok.val === '-' ? -v : v;
+      }
+      if (tok.type === 'op' && tok.val === '(') {
+        consume();
+        const v = parseExpr();
+        if (!peek() || peek().type !== 'op' || peek().val !== ')') return NaN;
+        consume();
+        return v;
+      }
+      if (tok.type === 'num') {
+        consume();
+        return tok.val;
+      }
+      return NaN;
+    }
+
+    const result = parseExpr();
+    if (pos !== tokens.length || !Number.isFinite(result)) return NaN;
+    return Math.round(result * 100) / 100;
+  }
+
   // ── Other NRE Costs Editor (Tab 5) ─────────────────────────────────────
   function handleAddNreCost() {
     if (!ProjectStore.data) return;
@@ -353,7 +467,7 @@
     const noteEl = document.getElementById('nreNewNote');
 
     const category = catEl.value.trim();
-    const amount = parseFloat(amtEl.value);
+    const amount = evaluateAmountExpr(amtEl.value);
     const note = noteEl.value.trim();
 
     if (!category) {
@@ -408,7 +522,7 @@
             <input type="text" class="wbs-cell-input" data-nre-field="category" list="nreCategorySuggestions" value="${escapeHtml(nc.category)}">
           </td>
           <td style="width:160px">
-            <input type="number" class="wbs-cell-input wbs-num-input" style="text-align:right" data-nre-field="amount" min="0" step="any" value="${nc.amount}">
+            <input type="text" inputmode="decimal" class="wbs-cell-input wbs-num-input" style="text-align:right" data-nre-field="amount" value="${nc.amount}">
           </td>
           <td>
             <input type="text" class="wbs-cell-input" data-nre-field="note" value="${escapeHtml(nc.note || '')}" placeholder="—">
@@ -438,7 +552,7 @@
         const item = ProjectStore.data.nre_costs[idx];
         if (!item) return;
         if (field === 'amount') {
-          const val = parseFloat(el.value);
+          const val = evaluateAmountExpr(el.value);
           if (isNaN(val) || val < 0) return;
           item.amount = val;
         } else {
@@ -448,6 +562,31 @@
         // Refresh KPI & summary tables without losing focus inside NRE input
         refreshCostSummariesOnly();
       });
+
+      if (field === 'amount') {
+        const commitAmount = () => {
+          const item = ProjectStore.data.nre_costs[idx];
+          if (!item) return;
+          const val = evaluateAmountExpr(el.value);
+          if (isNaN(val) || val < 0) {
+            showToast(window.PT.invalid_data, true);
+            el.value = String(item.amount ?? 0);
+            return;
+          }
+          item.amount = val;
+          el.value = String(val);
+          setDirty(true);
+          refreshCostSummariesOnly();
+        };
+        el.addEventListener('change', commitAmount);
+        el.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            commitAmount();
+            el.blur();
+          }
+        });
+      }
     });
 
     tbody.querySelectorAll('[data-nre-del]').forEach((btn) => {
