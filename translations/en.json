@@ -467,6 +467,7 @@
   "projects.ms.table_title": "Milestone List",
   "projects.ms.col_name": "Milestone Name",
   "projects.ms.col_status": "Status",
+  "projects.ms.col_color": "Text Color",
   "projects.ms.empty": "No milestones yet. Check the \"MS\" column in the WBS table.",
   "projects.ms.status_done": "Completed",
   "projects.ms.status_upcoming": "Upcoming",

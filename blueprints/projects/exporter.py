@@ -1736,6 +1736,17 @@ def _draw_pdf_milestone_chart(
             else:
                 fill_c, stroke_c, txt_c = '#FFFFFF', '#2563EB', '#1E293B'
 
+            # Override label text color if user selected a series color for this milestone
+            ms_color_map = {
+                'amber': '#B45309',
+                'cyan': '#0369A1',
+                'emerald': '#15803D',
+                'magenta': '#BE185D',
+            }
+            custom_c = ms_color_map.get(str(t.get('milestone_color', '') or '').strip())
+            if custom_c:
+                txt_c = custom_c
+
             r_sz = 6.5
             # Stem
             c.setStrokeColor(colors.HexColor(stroke_c))

@@ -170,6 +170,7 @@
         visible: r.visible !== false,
         collapsed: !!t.collapsed,
         is_milestone: !!t.is_milestone,
+        milestone_color: t.milestone_color || '',
         name: t.name || '',
         duration: r.duration ?? t.duration ?? 1,
         startStr: r.startStr || '',

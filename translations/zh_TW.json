@@ -467,6 +467,7 @@
   "projects.ms.table_title": "里程碑清單",
   "projects.ms.col_name": "里程碑名稱",
   "projects.ms.col_status": "狀態",
+  "projects.ms.col_color": "字體顏色",
   "projects.ms.empty": "目前尚無里程碑，請在 WBS 表格勾選「里程碑」欄位。",
   "projects.ms.status_done": "已完成",
   "projects.ms.status_upcoming": "未完成",

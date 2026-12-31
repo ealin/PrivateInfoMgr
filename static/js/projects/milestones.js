@@ -4,6 +4,14 @@
   'use strict';
 
   const MS_PER_DAY = 86400000;
+  const MS_COLORS = [
+    { key: '',        hex: '#dde3f0', labelZh: '預設（白）', labelEn: 'Default' },
+    { key: 'amber',   hex: '#fbbf24', labelZh: '金黃',       labelEn: 'Amber' },
+    { key: 'cyan',    hex: '#38bdf8', labelZh: '天藍',       labelEn: 'Cyan' },
+    { key: 'emerald', hex: '#4ade80', labelZh: '翠綠',       labelEn: 'Green' },
+    { key: 'magenta', hex: '#f472b6', labelZh: '桃紅',       labelEn: 'Magenta' },
+  ];
+  const MS_COLOR_HEX = Object.fromEntries(MS_COLORS.filter((c) => c.key).map((c) => [c.key, c.hex]));
   const MS_STATE = {
     scalePct: 100, // 30% ~ 250%
     lastBaseSvgW: 920,
@@ -57,12 +65,44 @@
       });
     }
 
+    const tbody = document.getElementById('milestoneTbody');
+    if (tbody) {
+      tbody.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-ms-color]');
+        if (!btn || !ProjectStore.data) return;
+        const taskId = parseInt(btn.dataset.taskId, 10);
+        const colorKey = btn.dataset.msColor || '';
+        const task = (ProjectStore.data.tasks || []).find((t) => t.id === taskId);
+        if (!task) return;
+        if ((task.milestone_color || '') === colorKey) return;
+        task.milestone_color = colorKey;
+        if (typeof setDirty === 'function') setDirty(true);
+        renderMilestones();
+      });
+    }
+
     updateScaleControlsUI();
   }
 
   function syncFromStore() {
     const saved = ProjectStore.data?.project?.export_settings?.milestone_scale_pct;
     MS_STATE.scalePct = saved !== undefined ? clampScalePct(saved) : 100;
+    const tbody = document.getElementById('milestoneTbody');
+    if (tbody) {
+      tbody.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-ms-color]');
+        if (!btn || !ProjectStore.data) return;
+        const taskId = parseInt(btn.dataset.taskId, 10);
+        const colorKey = btn.dataset.msColor || '';
+        const task = (ProjectStore.data.tasks || []).find((t) => t.id === taskId);
+        if (!task) return;
+        if ((task.milestone_color || '') === colorKey) return;
+        task.milestone_color = colorKey;
+        if (typeof setDirty === 'function') setDirty(true);
+        renderMilestones();
+      });
+    }
+
     updateScaleControlsUI();
   }
 
@@ -153,7 +193,7 @@
 
     if (milestones.length === 0) {
       chartWrap.innerHTML = `<div class="gantt-empty">${escSvg(window.PT.ms_empty)}</div>`;
-      tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted" style="padding:24px">${escSvg(window.PT.ms_empty)}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted" style="padding:24px">${escSvg(window.PT.ms_empty)}</td></tr>`;
       return;
     }
 
@@ -286,6 +326,12 @@
         textColor = '#ff9b9b';
       }
 
+      // Override label font color if user selected a series color for this milestone
+      const customHex = MS_COLOR_HEX[m.task.milestone_color || ''];
+      if (customHex) {
+        textColor = customHex;
+      }
+
       const r = 9;
       const nameY = isTop ? labelY - 14 : labelY + 14;
       const dateY = isTop ? labelY - 2 : labelY + 26;
@@ -310,6 +356,7 @@
     `;
 
     // ── 2. Render Milestone Detail Table ──
+    const isZh = window.PT.lang === 'zh_TW';
     tbody.innerHTML = milestones.map((m) => {
       const badgeMap = {
         completed: `<span class="ms-badge ms-badge--done">${escSvg(window.PT.ms_status_done)}</span>`,
@@ -317,13 +364,21 @@
         overdue:   `<span class="ms-badge ms-badge--late">${escSvg(window.PT.ms_status_overdue)}</span>`,
         upcoming:  `<span class="ms-badge ms-badge--todo">${escSvg(window.PT.ms_status_upcoming)}</span>`,
       };
+      const curColor = m.task.milestone_color || '';
+      const nameColorStyle = MS_COLOR_HEX[curColor] ? `color:${MS_COLOR_HEX[curColor]};` : '';
+      const swatchesHtml = MS_COLORS.map((c) => {
+        const activeCls = curColor === c.key ? ' ms-color-dot--active' : '';
+        const title = isZh ? c.labelZh : c.labelEn;
+        return `<button type="button" class="ms-color-dot${activeCls}" data-task-id="${m.task.id}" data-ms-color="${c.key}" style="background:${c.hex}" title="${escSvg(title)}" aria-label="${escSvg(title)}"></button>`;
+      }).join('');
       return `
         <tr>
           <td style="font-family:monospace;color:var(--text2)">${escSvg(m.res.wbs)}</td>
-          <td style="font-weight:600">◆ ${escSvg(m.task.name)}</td>
+          <td style="font-weight:600;${nameColorStyle}">◆ ${escSvg(m.task.name)}</td>
           <td>${escSvg(formatDisplayDate(m.res.plannedFinishStr))}</td>
           <td>${escSvg(formatDisplayDate(m.task.actual_finish))}</td>
           <td>${badgeMap[m.status]}</td>
+          <td style="text-align:center"><div class="ms-color-picker">${swatchesHtml}</div></td>
         </tr>
       `;
     }).join('');

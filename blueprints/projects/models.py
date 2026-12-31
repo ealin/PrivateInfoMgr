@@ -113,6 +113,7 @@ def init_projects_db() -> None:
                 is_milestone      INTEGER NOT NULL DEFAULT 0,
                 collapsed         INTEGER NOT NULL DEFAULT 0,
                 note              TEXT NOT NULL DEFAULT '',
+                milestone_color   TEXT NOT NULL DEFAULT '',
                 FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
                 FOREIGN KEY (parent_id) REFERENCES tasks(id) ON DELETE SET NULL,
                 FOREIGN KEY (resource_type_id) REFERENCES resource_types(id) ON DELETE SET NULL
@@ -145,6 +146,10 @@ def init_projects_db() -> None:
             CREATE INDEX IF NOT EXISTS idx_task_links_project ON task_links(project_id);
             CREATE INDEX IF NOT EXISTS idx_nre_costs_project ON nre_costs(project_id);
         ''')
+        # Schema migration for existing projects.db files
+        task_cols = {row['name'] for row in conn.execute('PRAGMA table_info(tasks)').fetchall()}
+        if 'milestone_color' not in task_cols:
+            conn.execute("ALTER TABLE tasks ADD COLUMN milestone_color TEXT NOT NULL DEFAULT ''")
         conn.commit()
     finally:
         conn.close()
@@ -289,8 +294,8 @@ def copy_project(
             tcur = conn.execute(
                 '''INSERT INTO tasks
                    (project_id, parent_id, sort_order, name, duration, manual_start, actual_finish,
-                    percent_complete, resource_type_id, resource_name, units, is_milestone, collapsed, note)
-                   VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+                    percent_complete, resource_type_id, resource_name, units, is_milestone, collapsed, note, milestone_color)
+                   VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
                 (
                     new_pid,
                     t['sort_order'],
@@ -305,6 +310,7 @@ def copy_project(
                     t['is_milestone'],
                     t['collapsed'],
                     t['note'],
+                    t['milestone_color'] if 'milestone_color' in t.keys() else '',
                 ),
             )
             task_map[t['id']] = tcur.lastrowid
@@ -392,7 +398,7 @@ def get_project_full(project_id: int) -> dict | None:
         ).fetchall()
         tasks = conn.execute(
             '''SELECT id, parent_id, sort_order, name, duration, manual_start, actual_finish,
-                      percent_complete, resource_type_id, resource_name, units, is_milestone, collapsed, note
+                      percent_complete, resource_type_id, resource_name, units, is_milestone, collapsed, note, milestone_color
                FROM tasks WHERE project_id = ? ORDER BY sort_order ASC, id ASC''',
             (project_id,),
         ).fetchall()
@@ -518,11 +524,14 @@ def save_project_full(project_id: int, payload: dict[str, Any]) -> dict | None:
             dur = 1 if is_ms else max(1, int(round(float(t.get('duration', 1) or 1))))
             pct = max(0.0, min(100.0, float(t.get('percent_complete', 0) or 0)))
             units = max(0.0, float(t.get('units', 1.0) if t.get('units') not in (None, '') else 1.0))
+            ms_color = str(t.get('milestone_color', '') or '').strip()
+            if ms_color not in ('', 'amber', 'cyan', 'emerald', 'magenta'):
+                ms_color = ''
             tcur = conn.execute(
                 '''INSERT INTO tasks
                    (project_id, parent_id, sort_order, name, duration, manual_start, actual_finish,
-                    percent_complete, resource_type_id, resource_name, units, is_milestone, collapsed, note)
-                   VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+                    percent_complete, resource_type_id, resource_name, units, is_milestone, collapsed, note, milestone_color)
+                   VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
                 (
                     project_id,
                     idx,
@@ -537,6 +546,7 @@ def save_project_full(project_id: int, payload: dict[str, Any]) -> dict | None:
                     is_ms,
                     1 if t.get('collapsed') else 0,
                     str(t.get('note', '') or ''),
+                    ms_color,
                 ),
             )
             if t.get('id') is not None:
