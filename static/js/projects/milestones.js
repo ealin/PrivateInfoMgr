@@ -326,10 +326,12 @@
         textColor = '#ff9b9b';
       }
 
-      // Override label font color if user selected a series color for this milestone
+      // Override label, stem, and diamond colors if user selected a series color for this milestone
       const customHex = MS_COLOR_HEX[m.task.milestone_color || ''];
       if (customHex) {
         textColor = customHex;
+        stroke = customHex;
+        fill = (m.status === 'completed' || m.status === 'delayed') ? customHex : '#141720';
       }
 
       const r = 9;
